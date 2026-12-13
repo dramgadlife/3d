@@ -6545,6 +6545,7 @@ window.__arm = () => ({ ready: ARM.ready, gh: ARM.gh, mirrored: ARM.mirrored });
 window.__notes = () => ({ arm: ARM_NOTE, leg: PAIN_NOLEG, pelvis: PELVIS_NOTE });
 window.__gear = () => null; window.__exdb = () => EXDB; window.__setPhase = (p) => { phase = p; playing = false; stepMotion(performance.now()); turnBody(1); }; window.__pick = (n) => pickPart(n); window.__patient = (i) => apply(PATIENTS[i], true); window.__group = (g) => pickGroup(g); window.__reveal = () => reveal(); window.__ex = (id) => pickExercise(id); window.__camv = () => { const o = camera.position.clone().sub(controls.target), sp = new THREE.Spherical().setFromVector3(o); return 'theta ' + (sp.theta * 57.3).toFixed(0) + ' phi ' + (sp.phi * 57.3).toFixed(0) + ' r ' + sp.radius.toFixed(2); }; window.__padTest = (v) => { padHold = { v: PAD[v], up: true, done: 0 }; }; window.__ks = () => Object.values(parts).filter((m) => m.userData.mode === 4).map((m) => m.name.slice(0, 12) + ' ' + m.material.userData.Kr.value.toFixed(2)).join(' | '); window.__cam = () => camera.position.toArray().map((v) => v.toFixed(3)).join(',') + ' auto ' + controls.autoRotate; window.__view = (d, r) => { controls.autoRotate = false; const v = new THREE.Vector3(...d).normalize().multiplyScalar(r); controls.target.copy(J.center); camera.position.copy(J.center).add(v); flight = null; };
 function stepMotion(now) {
+if (window.__hero) { phase = 0; playing = false; lastNow = now; setPose(AnatRig.at({}, 0), AnatRig.limbs({}, 0, movingSide())); Object.assign(J, { flex: 0, vv: 0, rot: 0, slide: 0 }); hud.hidden = true; return; }
 const pose = pickedPose(), dt0 = now - (lastNow || now);
 if (pose) {
 lastNow = now; if (playing) phase = (phase + dt0 / 2600) % 2;
@@ -6643,6 +6644,7 @@ const sds = sidesOf(pt), fb = healthy ? [(sds.length === 1 ? signOf(sds[0]) : 0)
 return viewOf(names, (!hurt && sideDir(names)) || fb, 0, !!healthy, FRAME_FILL, FRAME_SKIN, ui || 2);
 }
 function fly(c, ms = 1400) {
+if (window.__hero && !c.fit) { window.__heroFit(); return; }
 aim.makeEmpty(); c.site.forEach((n) => parts[n] && aim.expandByObject(parts[n])); aim.getCenter(aimC);
 if (c.leg) { /* whole leg: its own centre */ } else if (c.knee) aimC.copy(jointAt()).add(new THREE.Vector3(0, 0.02, 0));
 if (c.top) aimC.y = aim.max.y - c.top;
