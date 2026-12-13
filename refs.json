@@ -1,0 +1,109 @@
+{
+ "refs": {
+  "oi-acl": {
+   "title": "Anterior Cruciate Ligament (ACL) Injuries",
+   "org": "AAOS OrthoInfo",
+   "url": "https://www.orthoinfo.org/en/diseases--conditions/anterior-cruciate-ligament-acl-injuries/"
+  },
+  "oi-menisc": {
+   "title": "Meniscus Tears",
+   "org": "AAOS OrthoInfo",
+   "url": "https://www.orthoinfo.org/en/diseases--conditions/meniscus-tears/"
+  },
+  "oi-oa": {
+   "title": "Arthritis of the Knee",
+   "org": "AAOS OrthoInfo",
+   "url": "https://www.orthoinfo.org/en/diseases--conditions/arthritis-of-the-knee/"
+  },
+  "oi-disc": {
+   "title": "Herniated Disk in the Lower Back",
+   "org": "AAOS OrthoInfo",
+   "url": "https://www.orthoinfo.org/en/diseases--conditions/herniated-disk-in-the-lower-back/"
+  },
+  "oi-lbp": {
+   "title": "Low Back Pain",
+   "org": "AAOS OrthoInfo",
+   "url": "https://www.orthoinfo.org/en/diseases--conditions/low-back-pain/"
+  },
+  "oi-ankle": {
+   "title": "Sprained Ankle",
+   "org": "AAOS OrthoInfo",
+   "url": "https://www.orthoinfo.org/en/diseases--conditions/sprained-ankle/"
+  },
+  "oi-achil": {
+   "title": "Achilles Tendinitis",
+   "org": "AAOS OrthoInfo",
+   "url": "https://www.orthoinfo.org/en/diseases--conditions/achilles-tendinitis/"
+  },
+  "oi-cuff": {
+   "title": "Rotator Cuff Tears",
+   "org": "AAOS OrthoInfo",
+   "url": "https://www.orthoinfo.org/en/diseases--conditions/rotator-cuff-tears/"
+  },
+  "nhs-knee": {
+   "title": "Knee pain",
+   "org": "NHS",
+   "url": "https://www.nhs.uk/conditions/knee-pain/"
+  },
+  "nhs-oa": {
+   "title": "Osteoarthritis – Symptoms",
+   "org": "NHS",
+   "url": "https://www.nhs.uk/conditions/osteoarthritis/symptoms/"
+  },
+  "nhs-back": {
+   "title": "Back pain",
+   "org": "NHS",
+   "url": "https://www.nhs.uk/conditions/back-pain/"
+  },
+  "nhs-sciatica": {
+   "title": "Sciatica",
+   "org": "NHS",
+   "url": "https://www.nhs.uk/conditions/sciatica/"
+  },
+  "nhs-sprain": {
+   "title": "Sprains and strains",
+   "org": "NHS",
+   "url": "https://www.nhs.uk/conditions/sprains-and-strains/"
+  },
+  "nhs-shoulder": {
+   "title": "Shoulder pain",
+   "org": "NHS",
+   "url": "https://www.nhs.uk/conditions/shoulder-pain/"
+  },
+  "jospt-menisc-2018": {
+   "title": "Knee Pain and Mobility Impairments: Meniscal and Articular Cartilage Lesions, Revision 2018",
+   "org": "J Orthop Sports Phys Ther",
+   "year": 2018,
+   "url": "https://doi.org/10.2519/jospt.2018.0301"
+  },
+  "nice-ng226": {
+   "title": "Osteoarthritis in over 16s: diagnosis and management (NG226)",
+   "org": "NICE",
+   "year": 2022,
+   "url": "https://www.nice.org.uk/guidance/ng226"
+  },
+  "nice-ng59": {
+   "title": "Low back pain and sciatica in over 16s (NG59)",
+   "org": "NICE",
+   "url": "https://www.nice.org.uk/guidance/ng59"
+  },
+  "roast-2018": {
+   "title": "Clinical assessment of acute lateral ankle sprain injuries (ROAST)",
+   "org": "Br J Sports Med",
+   "year": 2018,
+   "url": "https://doi.org/10.1136/bjsports-2017-098885"
+  },
+  "jospt-achil-2018": {
+   "title": "Achilles Pain, Stiffness, and Muscle Power Deficits: Midportion Achilles Tendinopathy, Revision 2018",
+   "org": "J Orthop Sports Phys Ther",
+   "year": 2018,
+   "url": "https://doi.org/10.2519/jospt.2018.0302"
+  },
+  "aaos-cuff-2025": {
+   "title": "Management of Rotator Cuff Injuries – Clinical Practice Guideline",
+   "org": "AAOS",
+   "year": 2025,
+   "url": "https://www.aaos.org/rotatorcuffinjuries/"
+  }
+ }
+}
