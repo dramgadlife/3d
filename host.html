@@ -1,10 +1,10 @@
-<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:100%;height:100%}</style>
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}iframe{display:block;border:0;width:100%;height:100%}</style>
 <iframe id="f" allow="fullscreen"></iframe><script src="guard.js"></script><script>if (!__guard.ok) __guard.card(); else {
 // One host for every injury: host.html?dx=<key>[&reveal=1][&bare=1]. It fetches catalog.json, then only the .glb segments that case needs (binary, by URL),
 // and sends them the way the app does: {anat:1, build, segs, patient} once the page says anatReady, then one {anatSeg, build, glb: ArrayBuffer} per segment (core first).
 // The page runs in web mode (web=1: no clinic UI, phone layout); its {inj3dReady} goes up to the blog from here.
 const q = new URLSearchParams(location.search), f = document.getElementById('f'), ep = () => performance.timeOrigin + performance.now();
-const BUILD = '06c4640cdd'; // set by pkg/make-site.cjs
+const BUILD = '58a66b63bf'; // set by pkg/make-site.cjs
 f.src = 'page.html?b=' + BUILD + '&web=1&dx=' + encodeURIComponent(q.get('dx') || 'acl') + (q.get('bare') ? '&bare=1' : '') + (q.get('hero') ? '&hero=1' : '');
 window.EV = []; let sent = false;
 const ready = fetch('catalog.json?b=' + BUILD).then((r) => r.json()).then((cat) => {
