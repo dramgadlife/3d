@@ -6712,7 +6712,7 @@ window.__sOf = (n, k = 1) => { const m = parts[n], s = m && m.geometry.attribute
 if (window.__web) { // bottom sheet (phone), canvas above it, refit, ready signal
 const side = document.getElementById('side'), root = document.documentElement, mq = matchMedia('(max-width: 759px)'), hd = document.createElement('button');
 hd.id = 'sheet-h'; hd.type = 'button'; hd.setAttribute('aria-label', 'تفاصيل الإصابة'); hd.setAttribute('aria-expanded', 'false'); side.prepend(hd);
-const refit = () => { if (mq.matches && !window.__wide && window.__loaded && C && caseSite().some((n) => parts[n]) && (intro || (!picked && !stepLayers))) fly(caseView(), 1); };
+const refit = () => { if (window.__hero) { window.__heroFit(); return; } if (mq.matches && !window.__wide && window.__loaded && C && caseSite().some((n) => parts[n]) && (intro || (!picked && !stepLayers))) fly(caseView(), 1); };
 function measure() {
 if (!mq.matches || side.classList.contains('open')) { if (!mq.matches && root.style.getPropertyValue('--sheet-h')) { root.style.removeProperty('--sheet-h'); dispatchEvent(new Event('resize')); refit(); } return; }
 const hh = side.offsetHeight + 'px'; if (root.style.getPropertyValue('--sheet-h') !== hh) { root.style.setProperty('--sheet-h', hh); dispatchEvent(new Event('resize')); refit(); }
@@ -6765,6 +6765,17 @@ else { l.x = i.x + l.hw; l.y = i.y + l.h; l.el.style.transform = 'translate(' + 
 window.__webFit = () => { measure(); refit(); };
 if (new URLSearchParams(location.search).get('hero') === '1') {
 controls.enableZoom = false; controls.enablePan = false; const cv0 = renderer.domElement;
+// full-bleed hero: one generic framing, the whole drawn body (every built part) from the front, centred and fitted to the CURRENT aspect (portrait or landscape)
+window.__hero = true; window.__wide = true;
+window.__heroFit = () => { // the app's own front view: lower trunk (l1) down to the feet, framed to the current aspect, ~92% of the height; the arms/head are not part of it
+const names = ['l3', 'sacrum', 'l1'].filter((n) => parts[n]).concat(legNames()).filter((n) => parts[n]); if (!names.length) return; const pts = posedPts(names), cam = new THREE.Vector3(0, 0.06, 1).applyQuaternion(RIG.bodyT).toArray();
+let lo = Infinity, hi = -Infinity; for (const q of pts) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); } pts.push([pts[0][0], lo - 0.06 * (hi - lo), pts[0][2]]); // room under the feet: the knees land near 55% of the frame
+const f = AnatFrame(pts, cam, camera.fov, innerWidth / Math.max(1, innerHeight), 0.04 * (hi - lo));
+fly(Object.assign({}, C, { site: names, cam, world: new THREE.Vector3(...f.world), dist: f.dist, fit: true }), 1); };
+// single-pointer alternative to the drag (WCAG 2.5.7): the parent posts {rotate: degrees}; the orbit turns by that much with a 300 ms ease
+addEventListener('message', (e) => { const d = e.data && e.data.rotate; if (typeof d !== 'number' || !isFinite(d)) return; const t0 = performance.now(), ax = new THREE.Vector3(0, 1, 0); let last = 0;
+const step = (t) => { const k = Math.min(1, (t - t0) / 300), q = k * k * (3 - 2 * k); camera.position.sub(controls.target).applyAxisAngle(ax, (q - last) * d * Math.PI / 180).add(controls.target); last = q; controls.update(); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
+addEventListener('resize', () => { requestAnimationFrame(() => window.__heroFit()); setTimeout(() => window.__heroFit(), 400); });
 cv0.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { const a = controls.getPolarAngle(); controls.minPolarAngle = controls.maxPolarAngle = a; } });
 const unlock = () => { controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI; };
 cv0.addEventListener('pointerup', unlock); cv0.addEventListener('pointercancel', unlock);
