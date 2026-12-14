@@ -3,7 +3,7 @@ html.web, html.web body { overflow: hidden !important; margin: 0; height: 100%; 
 html.web .top, html.web #fps, html.web #hud, html.web #show-step { display: none !important; }
 html.web #side { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
 html.bare #side, html.bare #pad, html.bare #load { display: none !important; }
-html.bare .lbl:not(.hurt), html.bare .lbl.hurt b, html.bare #labels svg { display: none !important; }
+html.bare .lbl:not(.hurt):not(.xtag), html.bare .lbl.hurt:not(.xtag) b, html.bare:not(.hero) #labels svg { display: none !important; }
 html.bare { --side: 0px !important; } html.bare #c { left: 0; width: 100%; height: 100%; }
 #sheet-h { display: none; }
 @media (max-width: 759px) {
@@ -6770,9 +6770,11 @@ card.querySelectorAll('.legend2, .grp .it').forEach((r) => { if (!r._fade) { r._
 window.__heroView = () => { window.__wide = true; flyLeg(0); };
 // one generic 2D pass over the placed labels (after the page's own layout, each frame): safe area, duplicates, vertical repulsion, last-resort hide
 window.__webCollide = (X) => {
-const { lines, fb, S, xLo, xHi, leadLines, leadDots } = X; let yHi = X.yHi, yLo = X.yLo; const obs = X.obs.slice();
+const { lines, fb, S, leadLines, leadDots } = X; let yHi = X.yHi, yLo = X.yLo, xLo = X.xLo, xHi = X.xHi; const obs = X.obs.slice();
 if (mq.matches && !root.classList.contains('bare')) { const t = side.getBoundingClientRect().top; if (t > 0) yHi = Math.min(yHi, t - 4); }
 const xp = document.getElementById('x-pick'), xc = document.getElementById('xcard'); if (xp) yLo = Math.max(yLo, xp.getBoundingClientRect().bottom + 2); if (xc) yHi = Math.min(yHi, xc.getBoundingClientRect().top - 4);
+// hero: the blog measures its own overlays (headline, chips, CTA) and posts the free rect in this frame's px; the tags live inside it only
+if (window.__safe) { const f = window.__safe; yLo = Math.max(yLo, f.top); yHi = Math.min(yHi, f.bottom); xLo = Math.max(xLo, f.left); xHi = Math.min(xHi, f.right); }
 const rp = document.getElementById('web-reset'); if (rp && rp.getClientRects().length) obs.push(rp.getBoundingClientRect());
 const it = [...lines.map((l) => ({ l, ln: true, w: l.w * S, h: l.h * S, x: l.left, y: l.top })), ...fb.map((l) => ({ l, ln: false, w: l.w, h: l.h, x: l.x - l.hw, y: l.y - l.h }))];
 const cx = (i) => i.x + i.w / 2, cy = (i) => i.y + i.h / 2, far = (i) => (i.l.xk ? -1 : Math.hypot(cx(i) - i.l.ax, cy(i) - i.l.ay)); // an injury tag outranks every muscle label when one must give way
@@ -6783,7 +6785,10 @@ const live = () => it.filter((i) => !i.gone);
 // two passes, one rule: the injury tags settle first (among themselves and the controls), then every muscle label settles around the settled tags
 const relax = (grp, ob) => { for (let n = 0; n < 20; n++) { let mv = false, a = grp.filter((i) => !i.gone);
 for (let p = 0; p < a.length; p++) for (let q = 0; q < p; q++) { const A = a[p], B = a[q]; if (!hit(A, B, 3)) continue; const [u, d] = cy(A) <= cy(B) ? [A, B] : [B, A], ov = u.y + u.h + 3 - d.y; u.y -= ov / 2; d.y += ov / 2; mv = true; }
-a.forEach((i) => clamp(i, ob)); if (!mv) break; } };
+a.forEach((i) => clamp(i, ob)); if (!mv) break; }
+// then one exact stacking sweep (top-down, then bottom-up inside the free rect): the iterative pass only approaches a no-overlap layout
+const a = grp.filter((i) => !i.gone).sort((p, q) => cy(p) - cy(q)); for (let i = 1; i < a.length; i++) if (hit(a[i], a[i - 1], 3) && a[i].y < a[i - 1].y + a[i - 1].h + 3) a[i].y = a[i - 1].y + a[i - 1].h + 3;
+for (let i = a.length - 1; i >= 0; i--) { const lim = (i === a.length - 1 ? yHi - 4 : a[i + 1].y - 3) - a[i].h; if (a[i].y > lim && a[i].y > yLo + 4) a[i].y = Math.max(yLo + 4, lim); } };
 const tg = it.filter((i) => i.l.xk), rest = it.filter((i) => !i.l.xk);
 relax(tg, obs); relax(rest, obs.concat(tg.filter((i) => !i.gone).map((i) => ({ left: i.x, top: i.y, width: i.w, height: i.h }))));
 const a = live(); for (let p = 0; p < a.length; p++) for (let q = 0; q < p; q++) if (!a[p].gone && !a[q].gone && hit(a[p], a[q], 0)) (far(a[p]) > far(a[q]) ? a[p] : a[q]).gone = true;
@@ -6852,6 +6857,9 @@ xPick(); return true;
 }
 // ===== injury tags on the model (explain mode, no card open): one tag per phase-1 injury of this body area, generated from explain.json =====
 const xExplain = () => new URLSearchParams(location.search).get('explain') === '1';
+// the same tag layer in the hero (the blog's big model): hero=1 or tags=1; no card, no muscle labels, no sheet there
+const xTagsOn = () => xExplain() || !!window.__hero || new URLSearchParams(location.search).get('tags') === '1';
+addEventListener('message', (e) => { const d = e.data; if (e.source !== parent || !d || d.act !== 'safe') return; const n = (v) => (typeof v === 'number' && isFinite(v) ? v : null), t = n(d.top), b = n(d.bottom), l = n(d.left), r = n(d.right); if (t === null || b === null || l === null || r === null) return; window.__safe = { top: t, bottom: b, left: l, right: r }; buildLabels(); });
 // the first clause of `what` (up to the first sentence end), cut at a word boundary when long: what the injury is and does, in one line
 const xLine = (w) => { let t = String(w).split(/[.\n!؟?]/)[0].trim(); if (t.length > 64) { const c = t.slice(0, 65), i = c.lastIndexOf(' '); t = (i > 20 ? c.slice(0, i) : t.slice(0, 64)).replace(/[\s,،:;\-–]+$/, '') + '…'; } return t; };
 // called by the page's buildLabels (intro) with its own add/at: the tag IS a label, so it goes through the same placement and the same collision pass
@@ -6862,14 +6870,14 @@ function xRevealTxt(r) { r.setAttribute('aria-pressed', String(!xTagsOff)); cons
 function xRevealTog() { const r = document.getElementById('reveal'); if (!r || !xExplain() || r._xt) return; r._xt = 1; xRevealTxt(r);
 r.addEventListener('click', (ev) => { ev.stopImmediatePropagation(); ev.preventDefault(); xTagsOff = !xTagsOff; xRevealTxt(r); buildLabels(); }, true); }
 window.__xTags = (add, at, list) => {
-if (xcard || xTagsOff || !xExplain() || !XEX[window.__ckey]) return;
+if (xcard || xTagsOff || !xTagsOn() || !XEX[window.__ckey]) return;
 const sds = sidesOf(pt), z = ZONE[window.__ckey];
 for (const k of Object.keys(XEX)) { if (ZONE[k] !== z || !xShown(k) || !DXK[k]) continue;
 const own = DXK[k].site.filter((n) => { const m = /-(right|left)$/.exec(n); return parts[n] && (!m || sds.includes(m[1])); }); if (!own.length) continue;
 const n = own[0]; add('xtag', AR.case[k] || k, at(parts[n]), parts[n].userData.mode, parts[n]); const l = list[list.length - 1]; l.xk = k;
 const b = l.el.firstChild; b.innerHTML = '<span class="at">' + esc(AR.case[k] || k) + '</span><small class="sb">' + esc(xLine(XEX[k].what)) + '</small>';
 b.setAttribute('role', 'button'); b.setAttribute('tabindex', '0'); b.setAttribute('aria-label', AR.case[k] || k);
-const go = () => { if (k === window.__ckey) xOpen(k); else parent.postMessage({ goCase: k }, '*'); }; b.onclick = go; b.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }; }
+const go = () => { if (window.__hero) parent.postMessage({ act: 'explain', dx: k, t: AR.case[k] || k, list: Object.keys(XEX).filter(xShown) }, '*'); else if (k === window.__ckey) xOpen(k); else parent.postMessage({ goCase: k }, '*'); }; b.onclick = go; b.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } }; }
 if (list.some((l) => l.xk)) for (let i = list.length - 1; i >= 0; i--) if (!list[i].xk) { list[i].el.remove(); list.splice(i, 1); } }; // tags on the model: the muscle (tone) labels give way
 // closing the card returns to the public view with the tags (the card had left the intro)
 function xTagsBack() { if (!xExplain() || intro || !window.__ckey) return; apply(pt, false); flyLeg(xms()); xPick(); }
