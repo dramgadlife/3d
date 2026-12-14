@@ -12,7 +12,7 @@ const ready = fetch('catalog.json?b=' + BUILD).then((r) => r.json()).then((cat) 
   const order = ['pelvis', 'trunk', 'leg', 'arm', 'girdle'].filter((id) => c.segs.includes(id));
   // all the downloads start at once; the posts keep the order (the page's first paint waits for the core ones)
   // phones get the lighter copies in lite/ (about half the size); if one is missing, the full one loads instead
-  const LITE = false, get = (p) => fetch(p + '?b=' + BUILD).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+  const LITE = matchMedia('(max-width: 759px), (pointer: coarse)').matches, get = (p) => fetch(p + '?b=' + BUILD).then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
   const bins = order.map((id) => (LITE ? get('lite/seg-' + id + '.glb').catch(() => get('seg-' + id + '.glb')) : get('seg-' + id + '.glb')));
   return { cat, c, order, bins };
 });

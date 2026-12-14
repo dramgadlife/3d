@@ -5286,13 +5286,15 @@ const DERIVED = {};
 function takeDerived(scene) { scene.traverse((o) => { if (o.isMesh && o.userData.derived) { const g = o.geometry; dequant(g, o.userData); DERIVED[o.userData.part] = Object.assign(bkOf2(g, o.userData), { pos: g.attributes.position.array }); } }); }
 // the baked record of a part: its skin weights s (heat solved or not), and for a two-ended part its rig (the bone segments at the ends and the touch of each point)
 // the file stores positions (uint16 over the part's box), normals (int8) and skin weights (uint16 over [0, smax]) compact: back to floats
+// lighter copies (lite/) may pad each vertex to 4 bytes (interleaved in three.js): read the values packed
+const flatA = (a) => { if (!a || !a.isInterleavedBufferAttribute) return a && a.array; const n = a.count, s = a.itemSize, d = a.data, o = new d.array.constructor(n * s); for (let i = 0; i < n; i++) for (let k = 0; k < s; k++) o[i * s + k] = d.array[i * d.stride + a.offset + k]; return o; };
 function dequant(g, ex) {
-  const q = ex.q, A = g.attributes, u = A.position.array, n = u.length / 3, P = new Float32Array(u.length); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = q.pmin[k] + u[i * 3 + k] / 65535 * (q.pmax[k] - q.pmin[k]);
+  const q = ex.q, A = g.attributes, u = flatA(A.position), n = u.length / 3, P = new Float32Array(u.length); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = q.pmin[k] + u[i * 3 + k] / 65535 * (q.pmax[k] - q.pmin[k]);
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  if (A.normal) g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(A.normal.array, (v) => v / 127), 3));
-  if (A._as) g.setAttribute('_as', new THREE.BufferAttribute(Float32Array.from(A._as.array, (v) => v / 65535 * q.smax), 1));
+  if (A.normal) g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(flatA(A.normal), (v) => v / 127), 3));
+  if (A._as) g.setAttribute('_as', new THREE.BufferAttribute(Float32Array.from(flatA(A._as), (v) => v / 65535 * q.smax), 1));
 }
-function bkOf2(g, ex) { const s = g.getAttribute('_as'), t = g.getAttribute('_touch'); return { s: s && s.array, heat: !!ex.heat, rig: ex.rig && t ? { mode: 'ends', sO: ex.rig.sO, sI: ex.rig.sI, touch: Int8Array.from(t.array) } : null }; }
+function bkOf2(g, ex) { const s = g.getAttribute('_as'), t = g.getAttribute('_touch'); return { s: s && s.array, heat: !!ex.heat, rig: ex.rig && t ? { mode: 'ends', sO: ex.rig.sO, sI: ex.rig.sI, touch: Int8Array.from(flatA(t)) } : null }; }
 function bkOf(m) {
   const b = m.geometry.userData.bk; if (b) return b.s ? b : null; const d = DERIVED[m.name]; const a = m.geometry.attributes.position; if (!d || !d.s || d.s.length !== a.count) return null; const P = a.array, step = Math.max(1, Math.floor(a.count / 64));
   for (let i = 0; i < a.count; i += step) for (let k = 0; k < 3; k++) if (Math.abs(P[i * 3 + k] - d.pos[i * 3 + k]) > 3e-5) return null;
