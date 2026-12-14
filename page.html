@@ -62,6 +62,8 @@ html .lbl b { background: rgba(9,15,13,.92); } html .lbl.hurt b { background: #a
 .lbl.xtag b:hover, .lbl.xtag b:focus-visible { border-color: #ffe08a; background: rgba(20,28,24,.97); }
 .lbl.xtag b:active { transform: scale(.97); border-color: #fff; }
 .lbl.xtag b:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* phone-width hero: injury tags show the name and the tap cue only, so they don't cover the model */
+@media (max-width: 560px) { html.hero .lbl.xtag b .sb { display: none; } html.hero .lbl.xtag b { min-height: 40px; padding-top: 5px; padding-bottom: 5px; } }
 .xcard .xmoreb ul { margin: 0 0 4px; padding: 0 18px 0 0; font: 500 13px/1.5 var(--f-ar); } .xcard .xfl { color: #ffd9d5; } .xcard .xsym { margin: 0 0 2px; padding: 0 18px 0 0; font: 500 13px/1.4 var(--f-ar); }
 .xcard .xsup { display: inline-block; min-width: 24px; height: 24px; margin: -6px 0; line-height: 24px; text-align: center; vertical-align: super; font-size: 12px; font-weight: 700; color: var(--gold); text-decoration: none; } .xcard .xrefs { margin: 0; padding: 0 22px 0 0; font: 500 12px/1.5 var(--f-ar); } .xcard .xrefs li { margin-bottom: 2px; } .xcard .xlnk { display: inline-block; min-height: 24px; line-height: 24px; color: var(--gold); text-decoration: underline; } .xcard .xorg { color: #d5dcd8; }
 .xcard .xclose { position: absolute; top: 4px; left: 6px; width: 44px; height: 44px; border: 0; border-radius: 22px; background: none; color: #fff; font-size: 20px; }
@@ -6150,7 +6152,9 @@ const EXC = new THREE.Color(0x35d07f), EXC2 = new THREE.Color(0x9fe8bf);
 const TONE_OF = {};
 function setTone(region) { const t = (INTRO[region] || INTRO.spine).tone; for (const k of Object.keys(TONE)) delete TONE[k]; for (const k of Object.keys(TONE_OF)) delete TONE_OF[k];
 Object.assign(TONE, t); for (const g of Object.keys(TONE)) (GRP[g] ? GRP[g][1] : []).forEach((n) => { TONE_OF[n] = TONE[g]; }); }
-const baseCol = (n, m) => (TONE_OF[n] != null ? new THREE.Color(TONE_OF[n]) : MAT[m.userData.kind].color);
+// the blog's front-page hero shows every region in the one natural colour (no teaching tones: they read as a toy there)
+const HERO_CALM = new URLSearchParams(location.search).get('hero') === '1';
+const baseCol = (n, m) => (TONE_OF[n] != null && !HERO_CALM ? new THREE.Color(TONE_OF[n]) : MAT[m.userData.kind].color);
 let secSide = null, glowList = [], farCtr = null, farC = null, pt = PATIENTS[0], stepLayers = null, stepCam = null, painOn = false, painList = [], C = null, layerOf = {}, picked = null, intro = true;
 function apply(p, jump) {
 loadEx(regionOf(p)); setTone(jointOf(p)); pt = p; document.getElementById('brand').textContent = 'Dr Amgad · ' + (INTRO[jointOf(p)] || INTRO.spine).title; freePage(); C = DXK[keyOf(p)]; window.__ckey = keyOf(p); picked = null; layerOf = {};
