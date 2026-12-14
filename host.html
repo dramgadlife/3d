@@ -4,7 +4,7 @@
 // and sends them the way the app does: {anat:1, build, segs, patient} once the page says anatReady, then one {anatSeg, build, glb: ArrayBuffer} per segment (core first).
 // The page runs in web mode (web=1: no clinic UI, phone layout); its {inj3dReady} goes up to the blog from here.
 const q = new URLSearchParams(location.search), f = document.getElementById('f'), ep = () => performance.timeOrigin + performance.now();
-const BUILD = 'fb9088690f'; // set by pkg/make-site.cjs
+const BUILD = '0dde8e9f1d'; // set by pkg/make-site.cjs
 f.src = 'page.html?b=' + BUILD + '&web=1&dx=' + encodeURIComponent(q.get('dx') || 'acl') + (q.get('bare') ? '&bare=1' : '') + (q.get('hero') ? '&hero=1' : '') + (q.get('explain') ? '&explain=1' : '');
 window.EV = []; let sent = false;
 const ready = fetch('catalog.json?b=' + BUILD).then((r) => r.json()).then((cat) => {
@@ -18,6 +18,7 @@ addEventListener('message', async (e) => {
   if (e.source === parent && parent !== window && e.data && e.data.pause !== undefined) { f.contentWindow.postMessage({ pause: e.data.pause }, '*'); return; } // blog -> viewer: stop/start the render loop
   if (e.source === f.contentWindow && e.data && (e.data.type === 'start' || e.data.type === 'voice') && parent !== window) { parent.postMessage({ type: e.data.type, zone: String(e.data.zone || '') }, '*'); return; } // explain card CTA / voice link -> blog
   if (e.source === parent && parent !== window && e.data && e.data.act === 'safe') { f.contentWindow.postMessage(e.data, '*'); return; } // blog -> viewer: the free rect of the hero (its overlays measured by the blog)
+  if (e.source === parent && parent !== window && e.data && e.data.act === 'vis') { f.contentWindow.postMessage({ act: 'vis', on: !!e.data.on }, '*'); return; } // blog -> viewer: the free rect of the hero (its overlays measured by the blog)
   if (e.source === f.contentWindow && e.data && e.data.act === 'explain' && parent !== window && /^[a-z0-9-]+$/.test(String(e.data.dx || ''))) { parent.postMessage({ act: 'explain', dx: e.data.dx, t: String(e.data.t || ''), list: Array.isArray(e.data.list) ? e.data.list.map(String) : [] }, '*'); return; } // hero tag tap -> blog opens the full card
   if (e.source === f.contentWindow && e.data && /^[a-z0-9-]+$/.test(String(e.data.goCase || ''))) { location.search = '?dx=' + e.data.goCase + '&explain=1'; return; } // area picker: another injury = reload the host with that case
   if (e.data && e.data.inj3dReady) { window.EV.push(['inj3dReady', ep()]); if (parent !== window) parent.postMessage(e.data, '*'); return; }

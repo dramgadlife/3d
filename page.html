@@ -5143,10 +5143,16 @@ const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
 AnatLook.renderer(renderer);
 if (window.__web) {
-const sal = renderer.setAnimationLoop.bind(renderer); let loopFn = null, paused = false;
-renderer.setAnimationLoop = (f) => { loopFn = f; if (!paused) sal(f); };
-window.__pause = (on) => { window.__paused = paused = !!on; sal(paused ? null : loopFn); };
-addEventListener('message', (e) => { if (e.data && e.data.pause !== undefined) window.__pause(e.data.pause); });
+const sal = renderer.setAnimationLoop.bind(renderer); let loopFn = null, gated = null, paused = false, hidden = false, asleep = false, until = 0, lp = null;
+// render on demand: the loop runs while loading, while a wake window is open (input, message, fly, card), while the hero swings; otherwise it sleeps (no RAF) until woken
+const stop = () => paused || hidden;
+renderer.setAnimationLoop = (f) => { loopFn = f; gated = (now) => { f(now); if (!stop() && window.__webReady && now > until && !(window.__swinging && window.__swinging())) queueMicrotask(() => { if (!asleep && now > until && !stop()) { sal(null); asleep = true; } }); }; if (!stop()) { asleep = false; sal(gated); } };
+window.__wake = (ms = 3000) => { const t = performance.now(); until = Math.max(until, t + ms); window.__labUntil = t + 700; if (asleep && !stop() && gated) { asleep = false; sal(gated); } };
+window.__camMoved = (camera, controls) => { const e = camera.position, t = controls.target, v = [e.x, e.y, e.z, t.x, t.y, t.z, camera.aspect, camera.zoom, innerWidth, innerHeight]; const m = !lp || performance.now() < (window.__labUntil || 0) || v.some((x, i) => Math.abs(x - lp[i]) > (i < 8 ? 1e-4 : 0.5)); lp = v; return m; };
+window.__pause = (on) => { window.__paused = paused = !!on; if (stop()) { sal(null); asleep = true; } else window.__wake(1500); if (window.__swayResume) __swayResume(); };
+window.__setVis = (on) => { window.__hidden = hidden = !on; if (stop()) { sal(null); asleep = true; } else window.__wake(1500); if (window.__swayResume) __swayResume(); };
+addEventListener('message', (e) => { if (e.data && e.data.pause !== undefined) window.__pause(e.data.pause); else if (e.source === parent && e.data && e.data.act === 'vis') window.__setVis(!!e.data.on); else if (e.data && typeof e.data === 'object' && !stop()) window.__wake(); });
+for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'touchstart', 'click', 'input', 'resize']) addEventListener(t, () => window.__wake(), { capture: true, passive: true });
 if (!document.documentElement.classList.contains('bare')) {
 const cv = document.createElement('canvas'); cv.width = 256; cv.height = 48; const x = cv.getContext('2d');
 x.font = '700 22px system-ui, sans-serif'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 4; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('Dr Amgad Life', 4, 25);
@@ -6243,7 +6249,7 @@ return '<div class="grp"><h3><i style="background:var(--blue)"></i>Weak on the a
 }
 const painHtml = () => [...new Set((C.pain || []).map((e) => e.where))].map((w) => '<p class="ar">' + esc(w) + '</p>').join('') + (legNames().length ? '' : '<p class="note">' + esc(PAIN_NOLEG) + '</p>') +
 '<div class="risk-box"><p class="ar">' + esc(PAIN_HEDGE) + '</p><p class="note">' + cite(C.painNote + ' ' + C.painSrc) + '</p></div>';
-function showCard() { showCard0(); if (window.__webAr) __webAr(); }
+function showCard() { if (window.__wake) __wake(); showCard0(); if (window.__webAr) __webAr(); }
 function showCard0() {
 if (intro) {
 const I = introOf(); document.getElementById('card').innerHTML = '<div class="eyebrow">' + esc(I.eyebrow) + '</div><h2>' + esc(I.h) + '</h2>' +
@@ -6650,6 +6656,7 @@ const sds = sidesOf(pt), fb = healthy ? [(sds.length === 1 ? signOf(sds[0]) : 0)
 return viewOf(names, (!hurt && sideDir(names)) || fb, 0, !!healthy, FRAME_FILL, FRAME_SKIN, ui || 2);
 }
 function fly(c, ms = 1400) {
+if (window.__wake) __wake(ms + 1500);
 if (window.__hero && !c.fit) { window.__heroFit(); return; }
 aim.makeEmpty(); c.site.forEach((n) => parts[n] && aim.expandByObject(parts[n])); aim.getCenter(aimC);
 if (c.leg) { /* whole leg: its own centre */ } else if (c.knee) aimC.copy(jointAt()).add(new THREE.Vector3(0, 0.02, 0));
@@ -6699,7 +6706,7 @@ const rm = reduceMotion.matches, pulse = (mean, amp, per) => (rm ? mean + amp : 
 if (C && !picked && (!stepLayers || stepLayers.includes('hurt'))) for (const n of C.site) if (parts[n]) parts[n].material.emissiveIntensity = pulse(0.75, 0.35, 420);
 for (const n of glowList) if (parts[n]) parts[n].material.emissiveIntensity = pulse(0.75, 0.35, 420);
 for (const n of painList) if (parts[n]) parts[n].material.emissiveIntensity = pulse(0.7, 0.5, 260);
-controls.update(dtS); renderer.render(scene, camera); placeLabels();
+controls.update(dtS); renderer.render(scene, camera); if (!window.__web || __camMoved(camera, controls)) placeLabels();
 frames++; if (now - last > 1000) { window.__fps = Math.round(frames * 1000 / (now - last)); document.getElementById('fps').textContent = window.__fps + ' fps'; frames = 0; last = now; }
 });
 window.__framed = () => { const p = pickedPose(); if (!p || !LEG.ready) return null; camera.updateMatrixWorld(); const v = new THREE.Vector3(); return Math.max(...posedJoints(p).map((a) => { v.set(...a).project(camera); return Math.max(Math.abs(v.x), Math.abs(v.y)); })); };
@@ -6922,11 +6929,17 @@ window.__heroFit = () => { // the app's own front view: lower trunk (l1) down to
 const names = ['l3', 'sacrum', 'l1'].filter((n) => parts[n]).concat(legNames()).filter((n) => parts[n]); if (!names.length) return; const pts = posedPts(names), cam = new THREE.Vector3(0, 0.06, 1).applyQuaternion(RIG.bodyT).toArray();
 let lo = Infinity, hi = -Infinity; for (const q of pts) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); } pts.push([pts[0][0], lo - 0.06 * (hi - lo), pts[0][2]]); // room under the feet: the knees land near 55% of the frame
 const f = AnatFrame(pts, cam, camera.fov, innerWidth / Math.max(1, innerHeight), 0.04 * (hi - lo));
-fly(Object.assign({}, C, { site: names, cam, world: new THREE.Vector3(...f.world), dist: f.dist, fit: true }), 1); sLast = 0; sT = 0; };
-// hero rests facing the front and swings gently +-20 deg around it (sine = eased, 8 s per cycle); pauses with {pause}, static under reduced motion
-const still = matchMedia('(prefers-reduced-motion: reduce)'); let sT = 0, sLast = 0, sPrev = 0, down = false; cv0.addEventListener('pointerdown', () => { down = true; }); addEventListener('pointerup', () => { down = false; });
-const sway = (t) => { requestAnimationFrame(sway); const dt = Math.min(0.1, (t - sPrev) / 1000); sPrev = t; if (window.__paused || still.matches || down || !window.__webReady) return; sT += dt; const off = 20 * Math.sin(2 * Math.PI * sT / 8);
-camera.position.sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (off - sLast) * Math.PI / 180).add(controls.target); sLast = off; controls.update(); }; requestAnimationFrame(sway);
+fly(Object.assign({}, C, { site: names, cam, world: new THREE.Vector3(...f.world), dist: f.dist, fit: true }), 1); sLast = 0; sT = 0; if (window.__webReady) __swayStart(); };
+// hero rests facing the front and swings gently (timed by the wall clock: 16 s however slow the frames are) +-20 deg around it (sine, 8 s per cycle) for a bounded time: 2 full cycles, eased to rest at the front, then it sleeps (no RAF);
+// it plays again for 2 cycles on hover/touch of the hero; no swing at all under reduced motion; pauses with {pause} / {act:'vis'}
+const still = matchMedia('(prefers-reduced-motion: reduce)'), SW = 16; let sT = SW, sLast = 0, sPrev = 0, down = false, sRaf = 0; cv0.addEventListener('pointerdown', () => { down = true; }); addEventListener('pointerup', () => { down = false; if (window.__swayStart) __swayStart(); });
+const sway = (t) => { sRaf = 0; if (window.__paused || window.__hidden || still.matches) return; if (down || !window.__webReady) { sPrev = t; sRaf = requestAnimationFrame(sway); return; }
+const dt = Math.max(0, (t - sPrev) / 1000); sPrev = t; sT = Math.min(SW, sT + dt); const k = Math.min(1, (SW - sT) / 2), env = k * k * (3 - 2 * k), off = sT >= SW ? 0 : 20 * Math.sin(2 * Math.PI * sT / 8) * env;
+camera.position.sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (off - sLast) * Math.PI / 180).add(controls.target); sLast = off; controls.update(); if (window.__wake) __wake(300); if (sT < SW) sRaf = requestAnimationFrame(sway); };
+window.__swinging = () => sT < SW && !still.matches;
+const sstart = () => { if (still.matches || sRaf) return; sPrev = performance.now(); sRaf = requestAnimationFrame(sway); };
+window.__swayStart = () => { if (sT >= SW) { sT = 0; sLast = 0; } sstart(); }; window.__swayResume = () => { if (sT < SW) sstart(); };
+cv0.addEventListener('pointerenter', () => { if (window.__webReady) __swayStart(); }); cv0.addEventListener('pointerdown', () => { if (window.__webReady) __swayStart(); });
 // single-pointer alternative to the drag (WCAG 2.5.7): the parent posts {rotate: degrees}; the orbit turns by that much with a 300 ms ease
 addEventListener('message', (e) => { const d = e.data && e.data.rotate; if (typeof d !== 'number' || !isFinite(d)) return; const t0 = performance.now(), ax = new THREE.Vector3(0, 1, 0); let last = 0;
 const step = (t) => { const k = Math.min(1, (t - t0) / 300), q = k * k * (3 - 2 * k); camera.position.sub(controls.target).applyAxisAngle(ax, (q - last) * d * Math.PI / 180).add(controls.target); last = q; controls.update(); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
@@ -6937,7 +6950,7 @@ cv0.addEventListener('pointerup', unlock); cv0.addEventListener('pointercancel',
 }
 const dx = new URLSearchParams(location.search).get('dx'); let told = false;
 const tm = setInterval(() => { if (told || !window.__segsReady || !window.__segsReady()) return; told = true; clearInterval(tm); refit();
-requestAnimationFrame(() => requestAnimationFrame(() => { window.__webReady = performance.now(); if (window.__xInit) __xInit(); if (EMBED) parent.postMessage({ inj3dReady: 1, dx }, '*'); })); }, 100);
+requestAnimationFrame(() => requestAnimationFrame(() => { window.__webReady = performance.now(); if (window.__wake) __wake(4000); if (window.__swayStart) __swayStart(); if (window.__xInit) __xInit(); if (EMBED) parent.postMessage({ inj3dReady: 1, dx }, '*'); })); }, 100);
 }
 const SHOT = (() => {
 const RED = [0xe8231d, 0x7a0f0a], CALM = { muscle: 0x6e6967 }, DIM = 0.72, HULL = 0xffd9b0, queue = []; let sent = null, timer = null;
