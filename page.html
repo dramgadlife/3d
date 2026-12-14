@@ -1,4 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style id="web-css">
+/* simple injury view for patients (card open): one plain Arabic label on the injured part, no English names, no muscle/risk labels unless a muscle chip is pressed, one side only, no reference numbers in the main text (they stay under "more"), no arrow pad */
+html.web.xopen .lbl .en, html.web.xopen .lbl.hurt.sideR, html.web.xopen .xbody > .xwhat .xsup, html.web.xopen .xbody > .xsym .xsup, html.web.xopen #pad { display: none !important; }
+html.web.xopen:not(:has(.xchip[aria-pressed="true"])) .lbl:not(.hurt) { display: none !important; }
 html.web, html.web body { overflow: hidden !important; margin: 0; height: 100%; }
 html.web .top, html.web #fps, html.web #hud, html.web #show-step { display: none !important; }
 html.web #side { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
@@ -6385,8 +6388,8 @@ for (const l of fb) sideCls(l);
 if (leadSvg.parentNode !== labelBox) labelBox.prepend(leadSvg);
 while (leadLines.length < lines.length) leadLines.push(leadSvg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'line')));
 while (leadDots.length < lines.length) leadDots.push(leadSvg.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'circle')));
-leadDots.forEach((e, i) => { const l = lines[i]; if (!l) { e.style.display = 'none'; return; } e.style.display = ''; e.setAttribute('cx', l.link.ex); e.setAttribute('cy', l.link.ey); e.setAttribute('r', 3); e.setAttribute('fill', l.col); });
-leadLines.forEach((e, i) => { const l = lines[i]; if (!l) { e.style.display = 'none'; return; } e.style.display = ''; e.setAttribute('x1', l.link.sx); e.setAttribute('y1', l.link.sy); e.setAttribute('x2', l.link.ex); e.setAttribute('y2', l.link.ey); e.setAttribute('stroke', l.col); e.setAttribute('stroke-width', 1.5); });
+leadDots.forEach((e, i) => { const l = lines[i]; if (!l || (l.el && getComputedStyle(l.el).display === 'none')) { e.style.display = 'none'; return; } e.style.display = ''; e.setAttribute('cx', l.link.ex); e.setAttribute('cy', l.link.ey); e.setAttribute('r', 3); e.setAttribute('fill', l.col); });
+leadLines.forEach((e, i) => { const l = lines[i]; if (!l || (l.el && getComputedStyle(l.el).display === 'none')) { e.style.display = 'none'; return; } e.style.display = ''; e.setAttribute('x1', l.link.sx); e.setAttribute('y1', l.link.sy); e.setAttribute('x2', l.link.ex); e.setAttribute('y2', l.link.ey); e.setAttribute('stroke', l.col); e.setAttribute('stroke-width', 1.5); });
 if (!farLine.parentNode) [farCase, farLine, farDotA, farDotB].forEach((e) => leadSvg.appendChild(e));
 farLink = null; if (farCtr) { const p = farCtr.map((c) => { tmp.copy(c).project(camera); return [R.left + (tmp.x * 0.5 + 0.5) * w, R.top + (-tmp.y * 0.5 + 0.5) * h, tmp.z]; }); if (p[0][2] < 1 && p[1][2] < 1) farLink = [p[0][0], p[0][1], p[1][0], p[1][1]]; }
 [farCase, farLine, farDotA, farDotB].forEach((e) => { e.style.display = farLink ? '' : 'none'; });
@@ -6926,9 +6929,10 @@ controls.enableZoom = false; controls.enablePan = false; const cv0 = renderer.do
 // full-bleed hero: one generic framing, the whole drawn body (every built part) from the front, centred and fitted to the CURRENT aspect (portrait or landscape)
 window.__hero = true; window.__wide = true;
 window.__heroFit = () => { // the app's own front view: lower trunk (l1) down to the feet, framed to the current aspect, ~92% of the height; the arms/head are not part of it
-const names = ['l3', 'sacrum', 'l1'].filter((n) => parts[n]).concat(legNames()).filter((n) => parts[n]); if (!names.length) return; const pts = posedPts(names), cam = new THREE.Vector3(0, 0.06, 1).applyQuaternion(RIG.bodyT).toArray();
-let lo = Infinity, hi = -Infinity; for (const q of pts) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); } pts.push([pts[0][0], lo - 0.06 * (hi - lo), pts[0][2]]); // room under the feet: the knees land near 55% of the frame
-const f = AnatFrame(pts, cam, camera.fov, innerWidth / Math.max(1, innerHeight), 0.04 * (hi - lo));
+const reg = (C && C.region) || '', two = (l) => l.flatMap((n) => [n, n + '-right', n + '-left']); const legsOn = reg !== 'shoulder' && reg !== 'spine'; // shoulder and back cases have no legs loaded: frame their own region, not the sacrum
+let names = (reg === 'shoulder' ? two(['clavicle', 'scapula', 'humerus', 'manubrium', 'sternum', 'rib-1', 'rib-2', 'rib-3', 'rib-4']) : reg === 'spine' ? two(['t12', 'l1', 'l2', 'l3', 'l4', 'l5', 'sacrum', 'hip']) : ['l3', 'sacrum', 'l1'].concat(legNames())).filter((n) => parts[n]); if (!names.length) names = ['l3', 'sacrum', 'l1'].concat(legNames()).filter((n) => parts[n]); if (!names.length) return; const pts = posedPts(names), cam = new THREE.Vector3(0, 0.06, 1).applyQuaternion(RIG.bodyT).toArray();
+let lo = Infinity, hi = -Infinity; for (const q of pts) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); } if (legsOn) pts.push([pts[0][0], lo - 0.06 * (hi - lo), pts[0][2]]); // room under the feet: the knees land near 55% of the frame
+const f = AnatFrame(pts, cam, camera.fov, innerWidth / Math.max(1, innerHeight), (legsOn ? 0.04 : 0.3) * (hi - lo));
 fly(Object.assign({}, C, { site: names, cam, world: new THREE.Vector3(...f.world), dist: f.dist, fit: true }), 1); sLast = 0; sT = 0; if (window.__webReady) __swayStart(); };
 // hero rests facing the front and swings gently (timed by the wall clock: 16 s however slow the frames are) +-20 deg around it (sine, 8 s per cycle) for a bounded time: 2 full cycles, eased to rest at the front, then it sleeps (no RAF);
 // it plays again for 2 cycles on hover/touch of the hero; no swing at all under reduced motion; pauses with {pause} / {act:'vis'}
@@ -6950,7 +6954,7 @@ cv0.addEventListener('pointerup', unlock); cv0.addEventListener('pointercancel',
 }
 const dx = new URLSearchParams(location.search).get('dx'); let told = false;
 const tm = setInterval(() => { if (told || !window.__segsReady || !window.__segsReady()) return; told = true; clearInterval(tm); refit();
-requestAnimationFrame(() => requestAnimationFrame(() => { window.__webReady = performance.now(); if (window.__wake) __wake(4000); if (window.__swayStart) __swayStart(); if (window.__xInit) __xInit(); if (EMBED) parent.postMessage({ inj3dReady: 1, dx }, '*'); })); }, 100);
+requestAnimationFrame(() => requestAnimationFrame(() => { if (window.__hero) window.__heroFit(); window.__webReady = performance.now(); if (window.__wake) __wake(4000); if (window.__swayStart) __swayStart(); if (window.__xInit) __xInit(); if (EMBED) parent.postMessage({ inj3dReady: 1, dx }, '*'); })); }, 100);
 }
 const SHOT = (() => {
 const RED = [0xe8231d, 0x7a0f0a], CALM = { muscle: 0x6e6967 }, DIM = 0.72, HULL = 0xffd9b0, queue = []; let sent = null, timer = null;
