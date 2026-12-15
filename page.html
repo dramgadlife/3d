@@ -6472,7 +6472,7 @@ let phase = 0, lastNow = 0; const GV = {};
 const programIds = () => (programOf() || []).map(([id]) => id).filter((id) => EXDB[id]);
 const layerStep = (L, side) => { stepLayers = L; secSide = side || null; painOn = L.includes('pain'); playing = false; phase = 0; leaveIntro(); picked = null; const set = [...new Set(L.flatMap(layerSet))]; focus = set[0] || caseSite()[0]; stepMotion(performance.now());
 const ctr = (nm) => { const bx = new THREE.Box3(); posedPts(nm).forEach((p) => bx.expandByPoint(tmp.set(...p))); return bx.getCenter(new THREE.Vector3()); };
-farCtr = side === 'far' && set.length && layerSet('hurt').length ? [ctr(layerSet('hurt')), ctr(set)] : null;
+farCtr = !window.__hero && side === 'far' && set.length && layerSet('hurt').length ? [ctr(layerSet('hurt')), ctr(set)] : null;
 paint(); showCard(); buildLabels(); stepCam = () => stepView(side === 'far' ? [...layerSet('hurt'), ...set] : [...new Set(L.flatMap(layerSet))], false, L.includes('hurt') || side === 'far'); fly(stepCam(), 1800); };
 const farSet = () => { const key = pt.name + '|' + keyOf(pt) + '|' + camera.aspect + '|' + Object.keys(parts).length + '|' + !document.getElementById('show-step').hidden;
 if (farC && farC.key === key && farC.C === C) return farC.g;
