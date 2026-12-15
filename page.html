@@ -5297,12 +5297,17 @@ function dequant(g, ex) {
   if (A._as) g.setAttribute('_as', new THREE.BufferAttribute(Float32Array.from(flatA(A._as), (v) => v / 65535 * q.smax), 1));
 }
 function bkOf2(g, ex) { const s = g.getAttribute('_as'), t = g.getAttribute('_touch'); return { s: s && s.array, heat: !!ex.heat, rig: ex.rig && t ? { mode: 'ends', sO: ex.rig.sO, sI: ex.rig.sI, touch: Int8Array.from(flatA(t)) } : null }; }
-function bkOf(m) {
-  const b = m.geometry.userData.bk; if (b) return b.s ? b : null; const d = DERIVED[m.name]; const a = m.geometry.attributes.position; if (!d || !d.s || d.s.length !== a.count) return null; const P = a.array, step = Math.max(1, Math.floor(a.count / 64));
-  for (let i = 0; i < a.count; i += step) for (let k = 0; k < 3; k++) if (Math.abs(P[i * 3 + k] - d.pos[i * 3 + k]) > 3e-5) return null;
-  return d;
-}
-function adopt(m, geo) { m.geometry = geo; m.removeFromParent(); m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1); m.updateMatrixWorld(true); bodyRoot.add(m); }
+function bkOf(m) {   const b = m.geometry.userData.bk; if (b) return b.s ? b : null; const d = DERIVED[m.name]; const a = m.geometry.attributes.position; if (!d || !d.s) return null; const P = a.array, n = a.count;
+if (d.s.length === n) { const step = Math.max(1, Math.floor(n / 64)); let far = 0; for (let i = 0; i < n; i += step) for (let k = 0; k < 3; k++) far = Math.max(far, Math.abs(P[i * 3 + k] - d.pos[i * 3 + k])); if (far <= 3e-5) return d;
+// lite models (phones): the page builds this part from the lighter bones, so it sits a little off its baked copy. Its vertices still come in the same order, so the baked skin weights fit vertex by vertex;
+// solving them again here (heatS) froze phones for 15+ seconds
+if (far < BK_NEAR) return d; }
+return bkNear(m, d); }
+// A derived part whose vertex count differs from its baked copy (lite bones): each vertex takes the weights of the nearest baked vertex. Kept per mesh; null when the copy is too far off, and the weights are then solved as before.
+const BK_NEAR = 0.03; function bkNear(m, d) { const a = m.geometry.attributes.position, n = a.count, c = m.userData.bkNear; if (c && c.n === n) return c.v; const P = a.array, Q = d.pos, k = Q.length / 3, t0 = d.rig && d.rig.touch; let v = null;
+if (k && n * k <= 8e7) { const s = new d.s.constructor(n), t = t0 ? new Int8Array(n) : null; let far = 0; for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; let bj = 0, bd = Infinity; for (let j = 0; j < k; j++) { const dx = Q[j * 3] - x, dy = Q[j * 3 + 1] - y, dz = Q[j * 3 + 2] - z, dd = dx * dx + dy * dy + dz * dz; if (dd < bd) { bd = dd; bj = j; } } s[i] = d.s[bj]; if (t) t[i] = t0[bj]; if (bd > far) far = bd; }
+if (far < BK_NEAR * BK_NEAR) v = Object.assign({}, d, { s, pos: P, rig: d.rig ? Object.assign({}, d.rig, { touch: t }) : null }); }
+m.userData.bkNear = { n, v }; return v; } function adopt(m, geo) { m.geometry = geo; m.removeFromParent(); m.position.set(0, 0, 0); m.quaternion.identity(); m.scale.set(1, 1, 1); m.updateMatrixWorld(true); bodyRoot.add(m); }
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder);
 getModel('./back.json').then((j) => {
 const ids = SEGS.firstIds();
