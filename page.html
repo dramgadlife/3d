@@ -5242,16 +5242,16 @@ const MUS_VIEW = { quad: [0.6, 0.1, 1], vmo: [0.6, 0.1, 1], ham: [0.6, 0.1, -1],
 const MUS_MOVES = { quad: ['tibia', 'fibula', 'patella'], vmo: ['tibia', 'patella'], ham: ['tibia', 'fibula'], calf: ['calcaneus', 'talus'], peron: ['calcaneus', 'talus'], gmed: ['femur'], gmax: ['femur'], ext: ['l1', 'l5', 'sacrum'], core: ['l1', 'l5', 'sacrum'], supra: ['humerus', 'scapula'], cuffER: ['humerus', 'scapula'] };
 const MUS_BOX = { supra: [0.55, 0.45, -1], cuffER: [0.45, 0.2, -1], gmed: [1, 0.2, -0.45], core: [1, 0.15, 0.35] }, MUS_FILL = { ham: 0.85, ext: 0.95 };
 let MUS = null; const MUS_COL = new THREE.Color(0xb8321f), MUS_EM = new THREE.Color(0x200500);
-function musSpot(g, nm) {
+function musSpot(g, nm, tx) {
 const sd0 = typeof sidesOf === 'function' && pt ? sidesOf(pt) : ['right'], sd = [sd0.includes('right') ? 'right' : sd0[0] || 'right'], ids = (GRP[g] ? GRP[g][1] : []).filter((n) => parts[n] && (!/-(right|left)$/.test(n) || sd.includes(/-(right|left)$/.exec(n)[1])));
 if (!ids.length) { MUS = null; return false; }
 leaveIntro(); freePage(); picked = { key: g, ids, name: nm || GRP[g][0] }; focus = ids.slice().sort((a, b) => restBox(parts[b]).getSize(new THREE.Vector3()).y - restBox(parts[a]).getSize(new THREE.Vector3()).y)[0];
-const tok = {}; MUS = { ids, t0: performance.now(), tok }; playing = true; phase = 0; paint();
+const tok = {}; MUS = { ids, t0: performance.now(), tok, card: tx && tx.length ? { n: nm || GRP[g][0], t: tx } : null }; playing = true; phase = 0; paint();
 for (const [n, m] of Object.entries(parts)) if (!ids.includes(n) && (m.userData.kind === 'muscle' || m.userData.kind === 'tendon') ) m.userData.to = 0;
 for (const n of ids) { const m = parts[n]; (m.userData.tc ||= new THREE.Color()).copy(MUS_COL); (m.userData.te ||= new THREE.Color()).copy(MUS_EM); m.userData.to = 1; }
 buildLabels();
 // the view: each group from the side where it shows best, mirrored to the patient's side; the frame holds the muscle and the bone it moves over the whole motion
-const ctr = new THREE.Box3(); ids.forEach((n) => ctr.expandByObject(parts[n])); const mid = parts.sacrum ? restBox(parts.sacrum).getCenter(new THREE.Vector3()).x : 0, sx = ctr.getCenter(new THREE.Vector3()).x < mid - 0.01 ? -1 : 1;
+const ctr = new THREE.Box3(); ids.forEach((n) => ctr.expandByObject(parts[n])); MUS.cw = ctr.getCenter(new THREE.Vector3()); musCardShow(tok); const mid = parts.sacrum ? restBox(parts.sacrum).getCenter(new THREE.Vector3()).x : 0, sx = ctr.getCenter(new THREE.Vector3()).x < mid - 0.01 ? -1 : 1;
 const pz = pickedPose(), V = MUS_VIEW[g] || [0.6, 0.12, 1], dir = pz ? AnatRig.view(pz, RIG.L) : C && C.cam ? C.cam : [V[0] * sx, V[1], V[2]], sides = [...new Set(ids.map((n) => (/-(right|left)$/.exec(n) || [])[1]).filter(Boolean))];
 const extra = (MUS_MOVES[g] || []).flatMap((b) => (sides.length ? sides.map((x) => b + '-' + x) : [b]).concat([b])).filter((n) => parts[n]);
 const BX = MUS_BOX[g]; let near = null, wide = null;
@@ -5264,12 +5264,36 @@ return true;
 // zoom first with the joint still, then play the muscle's job once the camera has landed
 // a short film per muscle: glide in close with the joint still (the muscle glows alone), pull back, then it does its job
 function musFilm(tok, near, wide) { playing = false; phase = 0; const live = () => MUS && MUS.tok === tok; if (MUS) MUS.v = { near, wide }; 
-if (!wide) { flyLeg(1400); setTimeout(() => { if (live()) { phase = 0; playing = true; } }, 1900); return; }
+if (!wide) { flyLeg(1400); musAt(1900, () => { if (live()) { phase = 0; playing = true; } }); return; }
 fly(near || wide, 2200);
-setTimeout(() => { if (live()) fly(wide, 1800); }, 4300);
-setTimeout(() => { if (live()) { phase = 0; playing = true; } }, 5600); }
+musAt(4300, () => { if (live()) fly(wide, 1800); });
+musAt(5600, () => { if (live()) { phase = 0; playing = true; } }); }
+// a tap on the blog pauses the film: the joint, the camera glide, the fibre waves and the timers all wait (Dec 15)
+let HOLD = false, HOLDP = false;
+function musHold(on) { if (on === HOLD) return; HOLD = on; if (on) { HOLDP = playing; playing = false; } else { if (HOLDP && MUS) playing = true; if (flight && flight.hk != null) { flight.t0 = performance.now() - flight.hk; flight.hk = null; } } if (window.__wake) __wake(800); }
+function musAt(ms, fn) { let left = ms, t = performance.now(); const tk = () => { const n = performance.now(); if (!HOLD) left -= n - t; t = n; if (left <= 0) fn(); else setTimeout(tk, Math.min(120, left)); }; setTimeout(tk, Math.min(120, ms)); }
+// the words sit beside the muscle itself: its name in the colour of its glow, then what it does, then why it matters with this injury
+let MCARD = null, MLINE = null;
+function musCardEl() { if (MCARD) return MCARD;
+const st = document.createElement('style'); st.textContent = '#mcard{position:fixed;left:0;top:0;z-index:30;direction:rtl;text-align:right;pointer-events:none;background:rgba(10,12,11,.84);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(224,183,92,.42);border-radius:16px;padding:12px 16px 10px;box-shadow:0 14px 40px rgba(0,0,0,.55);color:#f4f0e6;font:500 17px/1.7 "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;opacity:0;transition:opacity .45s}#mcard.on{opacity:1}#mcard .mn{display:block;margin:0 0 6px;font-size:21px;font-weight:700;color:#ffc768;text-shadow:0 0 16px rgba(255,170,80,.55)}#mcard p{margin:0 0 8px;opacity:0;transform:translateY(6px);transition:opacity .5s,transform .5s}#mcard p.on{opacity:1;transform:none}#mcard b{display:inline-block;margin-left:8px;padding:0 9px;border-radius:999px;background:rgba(224,183,92,.18);color:#f3d27a;font-size:13.5px;font-weight:700;vertical-align:2px}#mline{position:fixed;inset:0;width:100%;height:100%;z-index:29;pointer-events:none;overflow:visible}@media(max-width:560px){#mcard{font-size:15.5px;line-height:1.65;padding:10px 13px 8px}#mcard .mn{font-size:18px}}';
+document.head.appendChild(st); MCARD = document.createElement('div'); MCARD.id = 'mcard'; MCARD.setAttribute('aria-hidden', 'true'); document.body.appendChild(MCARD);
+MLINE = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); MLINE.id = 'mline'; MLINE.innerHTML = '<line stroke="#ffc768" stroke-width="2" stroke-linecap="round" opacity=".85"></line><circle r="5" fill="#ffc768" stroke="rgba(0,0,0,.7)" stroke-width="2"></circle>'; document.body.appendChild(MLINE); return MCARD; }
+function musCardShow(tok) { const cd = MUS && MUS.card; const el = musCardEl(); el.classList.remove('on'); el.textContent = ''; MLINE.style.display = 'none'; if (!cd) return;
+const nm = document.createElement('strong'); nm.className = 'mn'; nm.textContent = cd.n; el.appendChild(nm); cd.ps = cd.t.map(([l, v]) => { const p = document.createElement('p'); if (l) { const b = document.createElement('b'); b.textContent = l; p.appendChild(b); } p.appendChild(document.createTextNode(v)); el.appendChild(p); return p; });
+cd.x = cd.y = null; musAt(250, () => { if (MUS && MUS.tok === tok) { el.classList.add('on'); MLINE.style.display = ''; } }); [800, 6200].forEach((ms, j) => cd.ps[j] && musAt(ms, () => { if (MUS && MUS.tok === tok) cd.ps[j].classList.add('on'); })); }
+const MCV = new THREE.Vector3();
+function musCardPlace() { const cd = MUS && MUS.card; if (!cd) { if (MCARD && MCARD.classList.contains('on')) { MCARD.classList.remove('on'); MLINE.style.display = 'none'; } return; } if (!MCARD || !MUS.cw) return;
+const W = innerWidth, H = innerHeight, S = window.__safe || { top: 0, bottom: H, left: 0, right: W }, sl = S.left + 10, sr = Math.min(W, S.right) - 10, st = S.top + 10, sb = Math.min(H, S.bottom) - 10;
+MCV.copy(MUS.cw).project(camera); const px = (MCV.x * 0.5 + 0.5) * W, py = (-MCV.y * 0.5 + 0.5) * H, narrow = sr - sl < 560, el = MCARD;
+el.style.width = (narrow ? Math.min(sr - sl, 380) : Math.min(340, (sr - sl) * 0.42)) + 'px'; const cw = el.offsetWidth, ch = el.offsetHeight, g = narrow ? 64 : 56; let x, y;
+if (!narrow) { const rr = sr - (px + g), ll = px - g - sl; x = rr >= ll ? px + g : px - g - cw; y = py - ch / 2; } else { const up = py - g - st, dn = sb - (py + g); x = px - cw / 2; y = dn >= up ? py + g : py - g - ch; }
+x = Math.max(sl, Math.min(sr - cw, x)); y = Math.max(st, Math.min(sb - ch, y));
+if (cd.x == null) { cd.x = x; cd.y = y; } else { cd.x += (x - cd.x) * 0.12; cd.y += (y - cd.y) * 0.12; }
+el.style.transform = 'translate(' + cd.x.toFixed(1) + 'px,' + cd.y.toFixed(1) + 'px)';
+const ex = Math.max(cd.x, Math.min(cd.x + cw, px)), ey = Math.max(cd.y, Math.min(cd.y + ch, py)), ln = MLINE.firstChild, dot = MLINE.lastChild, inside = ex === px && ey === py;
+ln.setAttribute('x1', px); ln.setAttribute('y1', py); ln.setAttribute('x2', ex); ln.setAttribute('y2', ey); dot.setAttribute('cx', px); dot.setAttribute('cy', py); MLINE.style.visibility = inside || MCV.z > 1 ? 'hidden' : ''; }
 function musTick(now, dt) {
-FLOWT.value = now / 1000;
+if (!HOLD) FLOWT.value += dt; musCardPlace();
 const k = 1 - Math.exp(-dt / 0.25);
 for (const [n, m] of Object.entries(parts)) { const f = m.material.userData.Flow; if (!f) continue;
 const on = MUS && MUS.ids.includes(n), kk = m.userData.k || 1, want = on ? Math.min(1.25, 0.75 + Math.max(0, 1 - kk) * 3.0) : 0;
@@ -6384,7 +6408,7 @@ GRP[g][1].forEach((x) => done.add(x)); cnt++; add(L, GRP[g][0].split(' (')[0], a
 } else if (picked.ex) {
 const all = [...(picked.pri || []).map((g) => ['exPri', g]), ...(picked.sec || []).map((g) => ['exSec', g])].slice(0, 4);
 for (const [L, g] of all) { const n = GRP[g][1].find((x) => parts[x]); if (n) add(L, GRP[g][0].split(' (')[0], at(parts[n]), parts[n].userData.mode, parts[n]); }
-} else if (parts[focus]) add('pick', picked.name.split(' (')[0], at(parts[focus]), parts[focus].userData.mode, parts[focus]);
+} else if (parts[focus] && !(MUS && MUS.card)) add('pick', picked.name.split(' (')[0], at(parts[focus]), parts[focus].userData.mode, parts[focus]);
 const m = parts[focus];
 if (MUS && m && m.userData.mode === 4 && m.userData.ends) { add('end', 'بتبدأ من هنا', m.userData.ends[0], 0); add('end', 'وبتشدّ هنا', m.userData.ends[1], m.userData.ins); }
 else if (m && m.userData.mode === 4 && !stepLayers && !document.documentElement.classList.contains('show')) { add('end', 'Origin', m.userData.ends[0], 0); add('end', /^gastrocnemius/.test(focus) ? 'To Achilles → calcaneus' : 'Insertion', m.userData.ends[1], m.userData.ins); }
@@ -6748,6 +6772,7 @@ let frames = 0, last = performance.now(); window.__fps = 0;
 let lastFrame = 0;
 renderer.setAnimationLoop((now) => {
 const dtS = Math.min(0.25, (now - (lastFrame || now)) / 1000); lastFrame = now; const kC = 1 - Math.exp(-dtS / 0.12), kO = 1 - Math.exp(-dtS / 0.28);
+if (flight && HOLD) { if (flight.hk == null) flight.hk = now - flight.t0; flight.t0 = now - flight.hk; }
 if (flight) { const k = Math.min(1, (now - flight.t0) / flight.ms), e = AnatLook.ease(k); camera.position.lerpVectors(flight.from, flight.to, e); controls.target.lerpVectors(flight.tFrom, flight.tTo, e); if (k >= 1) flight = null; }
 if (window.__upSync) __upSync();
 AnatLook.breathe(scene, now, !!(picked && picked.ex));
@@ -6937,8 +6962,9 @@ if (typeof d.tags === 'boolean' && xTagsOff !== !d.tags) { xTagsOff = !d.tags; b
 const want = [].concat(d.s || []).map(String); if (!want.length || !window.__steps) return;
 if (want[0] === 'off') { window.__goStep(0); if (window.__heroFit) setTimeout(() => window.__heroFit(), 60); return; }
 const st = window.__steps(), s = want.find((x) => st.includes(x)); if (s) window.__goStep(st.indexOf(s)); });
-addEventListener('message', (e) => { const d = e.data; if (e.source !== parent || !d || d.act !== 'mus') return; const ok = musSpot(String(d.g || ''), typeof d.n === 'string' ? d.n.slice(0, 40) : '');
-try { parent.postMessage({ act: 'musok', g: String(d.g || ''), ok }, '*'); } catch (_) {} });
+addEventListener('message', (e) => { const d = e.data; if (e.source !== parent || !d || d.act !== 'mus') return; const ok = musSpot(String(d.g || ''), typeof d.n === 'string' ? d.n.slice(0, 40) : '', Array.isArray(d.t) ? d.t.slice(0, 3).map((x) => [String((x && x[0]) || '').slice(0, 20), String((x && x[1]) || '').slice(0, 240)]) : null);
+try { parent.postMessage({ act: 'musok', g: String(d.g || ''), ok, card: !!(ok && MUS && MUS.card) }, '*'); } catch (_) {} });
+addEventListener('message', (e) => { const d = e.data; if (e.source !== parent || !d || d.act !== 'hold') return; musHold(!!d.on); });
 // one label layer at a time: the button names what a press shows next (injuries / muscles); aria-pressed = the tags are on the model
 function xRevealTxt(r) { r.setAttribute('aria-pressed', String(!xTagsOff)); const a = r.querySelector('.at'); if (a) a.textContent = xTagsOff ? AR.ui.xmusbtn : AR.ui.xshow; }
 function xRevealTog() { const r = document.getElementById('reveal'); if (!r || !xExplain() || r._xt) return; r._xt = 1; xRevealTxt(r);
