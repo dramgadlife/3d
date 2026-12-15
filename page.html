@@ -6889,6 +6889,12 @@ const xLine = (w) => { const t = String(w).replace(/\s+/g, ' ').trim(), m = /^.+
 // called by the page's buildLabels (intro) with its own add/at: the tag IS a label, so it goes through the same placement and the same collision pass
 // explain mode: the orange sheet button shows / hides the injury tags (the page's own reveal is not used there)
 let xTagsOff = false;
+// the blog's hero film (Dec 15): the blog plays an injury as a short film and moves the model with each line: s = the show steps to try in order (injury / pain / affected / risk / found), 'off' = back to the hero view; tags = the injury tags on or off (the blog's own injury buttons replace them)
+addEventListener('message', (e) => { const d = e.data; if (e.source !== parent || !d || d.act !== 'film') return;
+if (typeof d.tags === 'boolean' && xTagsOff !== !d.tags) { xTagsOff = !d.tags; buildLabels(); }
+const want = [].concat(d.s || []).map(String); if (!want.length || !window.__steps) return;
+if (want[0] === 'off') { window.__goStep(0); if (window.__heroFit) setTimeout(() => window.__heroFit(), 60); return; }
+const st = window.__steps(), s = want.find((x) => st.includes(x)); if (s) window.__goStep(st.indexOf(s)); });
 // one label layer at a time: the button names what a press shows next (injuries / muscles); aria-pressed = the tags are on the model
 function xRevealTxt(r) { r.setAttribute('aria-pressed', String(!xTagsOff)); const a = r.querySelector('.at'); if (a) a.textContent = xTagsOff ? AR.ui.xmusbtn : AR.ui.xshow; }
 function xRevealTog() { const r = document.getElementById('reveal'); if (!r || !xExplain() || r._xt) return; r._xt = 1; xRevealTxt(r);
