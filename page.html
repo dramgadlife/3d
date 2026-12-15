@@ -5299,7 +5299,7 @@ el.style.transform = 'translate(' + cd.x.toFixed(1) + 'px,' + cd.y.toFixed(1) + 
 const ex = Math.max(cd.x, Math.min(cd.x + cw, px)), ey = Math.max(cd.y, Math.min(cd.y + ch, py)), ln = MLINE.firstChild, dot = MLINE.lastChild, inside = ex === px && ey === py;
 ln.setAttribute('x1', px); ln.setAttribute('y1', py); ln.setAttribute('x2', ex); ln.setAttribute('y2', ey); dot.setAttribute('cx', px); dot.setAttribute('cy', py); MLINE.style.visibility = inside || MCV.z > 1 ? 'hidden' : ''; }
 function musTick(now, dt) {
-if (!HOLD) FLOWT.value += dt; musCardPlace();
+if (!HOLD) FLOWT.value += dt; musCardPlace(); if (window.__spotsPlace) window.__spotsPlace();
 const k = 1 - Math.exp(-dt / 0.25);
 for (const [n, m] of Object.entries(parts)) { const f = m.material.userData.Flow; if (!f) continue;
 const on = MUS && MUS.ids.includes(n), kk = m.userData.k || 1, want = on ? Math.min(1.25, 0.75 + Math.max(0, 1 - kk) * 3.0) : 0;
@@ -6401,7 +6401,7 @@ if (window.__xTags) __xTags(add, at, list);
 labels = list; if (labels.length) placeLabels(); return;
 }
 if (!picked) {
-if (!stepLayers || stepLayers.includes('hurt')) caseSite().filter((n) => parts[n] && !/^mcl-deep-/.test(n)).forEach((n) => add('hurt', NAMES[n], /^multifidus-/.test(n) && parts.l4 ? surface(parts[n], mid(parts.l4).y) : at(parts[n]), parts[n].userData.mode, parts[n]));
+if (!stepLayers || stepLayers.includes('hurt')) caseSite().filter((n, _, A) => parts[n] && !/^mcl-deep-/.test(n) && !(window.__hero && innerWidth < 700 && /-right$/.test(n) && A.includes(n.replace(/-right$/, '-left')))).forEach((n) => add('hurt', NAMES[n], /^multifidus-/.test(n) && parts.l4 ? surface(parts[n], mid(parts.l4).y) : at(parts[n]), parts[n].userData.mode, parts[n]));
 const done = new Set();
 let cnt = 0;
 if (painOn) painList.slice(0, 4).forEach((n) => add('pain', NAMES[n], at(parts[n]), parts[n].userData.mode, parts[n]));
@@ -6971,6 +6971,41 @@ const st = window.__steps(), s = want.find((x) => st.includes(x)); if (s) window
 addEventListener('message', (e) => { const d = e.data; if (e.source !== parent || !d || d.act !== 'mus') return; const ok = musSpot(String(d.g || ''), typeof d.n === 'string' ? d.n.slice(0, 40) : '', Array.isArray(d.t) ? d.t.slice(0, 3).map((x) => [String((x && x[0]) || '').slice(0, 20), String((x && x[1]) || '').slice(0, 240)]) : null);
 try { parent.postMessage({ act: 'musok', g: String(d.g || ''), ok, card: !!(ok && MUS && MUS.card) }, '*'); } catch (_) {} });
 addEventListener('message', (e) => { const d = e.data; if (e.source !== parent || !d || d.act !== 'hold') return; musHold(!!d.on); });
+// Dec 15 mobile flow: red dots pulse on the knees for the patient to tap (step 1) and a tap tells the blog; {look:'knee'} frames the knees in the free band the blog gives (above its bottom sheet, step 2); {look:'home'} frames the legs in that band (step 1)
+const SPOT = { on: false, tap: false, hint: false, look: '', band: null, els: [], w: [], tag: null, hintEl: null }, SPV = new THREE.Vector3();
+{ const st = document.createElement('style'); st.textContent = '.spot{position:fixed;left:0;top:0;z-index:30;width:48px;height:48px;margin:-24px 0 0 -24px;border:0;padding:0;background:none;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}.spot i{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#e5443a;box-shadow:0 0 0 3px rgba(255,255,255,.9),0 2px 10px rgba(0,0,0,.6)}.spot::before{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:rgba(229,68,58,.6);animation:spotp 1.6s ease-out infinite}@keyframes spotp{from{transform:scale(1);opacity:.9}to{transform:scale(3.3);opacity:0}}.spot.off{pointer-events:none}.spot.off::before{animation:none;opacity:0}.spot-tag,.spot-hint{position:fixed;left:0;top:0;z-index:31;padding:5px 13px;border-radius:999px;font:700 14px/1.3 var(--f-ar);white-space:nowrap;pointer-events:none;direction:rtl}.spot-tag{background:rgba(10,12,11,.88);border:1.5px solid #e5443a;color:#fff}.spot-hint{background:#f3d27a;color:#1e180b;box-shadow:0 6px 18px rgba(0,0,0,.45);transition:opacity .5s}.spot-hint.out{opacity:0}@media(prefers-reduced-motion:reduce){.spot::before{animation:none;opacity:.45;transform:scale(1.9)}}'; document.head.appendChild(st); }
+// the knee as the patient sees it: the joint line between the end of the thigh bone and the top of the shin bone, as drawn (the kneecap mesh is hidden in the hero)
+function kneeAt(sd) { const f = parts['femur-' + sd], t = parts['tibia-' + sd]; if (!f || !t) return null; const ends = (m, top) => { const a = m.geometry.attributes.position, v = new THREE.Vector3(), L = []; for (let i = 0; i < a.count; i += 3) L.push(limbChain(v.fromBufferAttribute(a, i).clone(), m).clone()); if (!L.length) return null; const up = camera.up, key = (q) => -q.dot(up); L.sort((x, y) => key(x) - key(y)); const n = Math.max(1, Math.floor(L.length * 0.05)), part = top ? L.slice(0, n) : L.slice(-n), c = new THREE.Vector3(); part.forEach((q) => c.add(q)); return c.multiplyScalar(1 / part.length); };
+const a = ends(f, false), b = ends(t, true); return a && b ? a.add(b).multiplyScalar(0.5) : null; }
+function spotsBuild() { for (const el of SPOT.els) el.remove(); if (SPOT.tag) SPOT.tag.remove(); if (SPOT.hintEl) SPOT.hintEl.remove(); SPOT.els = []; SPOT.w = []; SPOT.tag = SPOT.hintEl = null; if (!SPOT.on) return;
+for (const sd of ['right', 'left']) { const w = kneeAt(sd); if (!w) continue; SPOT.w.push(w);
+const b = document.createElement('button'); b.type = 'button'; b.className = 'spot' + (SPOT.tap ? '' : ' off'); b.setAttribute('aria-label', 'الركبة'); b.appendChild(document.createElement('i'));
+b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (!SPOT.tap) return; try { parent.postMessage({ act: 'spot', z: 'knee' }, '*'); } catch (_) {} }); document.body.appendChild(b); SPOT.els.push(b); }
+if (SPOT.tap && SPOT.els.length) { const t = document.createElement('div'); t.className = 'spot-tag'; t.textContent = 'الركبة'; document.body.appendChild(t); SPOT.tag = t;
+if (SPOT.hint) { const h = document.createElement('div'); h.className = 'spot-hint'; h.textContent = '👆 دوس هنا'; document.body.appendChild(h); SPOT.hintEl = h; setTimeout(() => h.classList.add('out'), 3600); setTimeout(() => { if (SPOT.hintEl === h) { h.remove(); SPOT.hintEl = null; } }, 4200); } }
+spotsPlace(); if (window.__wake) __wake(600); if (!SPOT.raf) { let lw = 0; const lp = (t) => { if (!SPOT.els.length) { SPOT.raf = 0; return; } if (t - lw > 400) { lw = t; const a = ['right', 'left'].map(kneeAt).filter(Boolean); if (a.length === SPOT.w.length) SPOT.w = a; } spotsPlace(); SPOT.raf = requestAnimationFrame(lp); }; SPOT.raf = requestAnimationFrame(lp); } }
+function spotsPlace() { if (!SPOT.els.length) return; camera.updateMatrixWorld(); const W = innerWidth, H = innerHeight, xy = [];
+SPOT.w.forEach((w, k) => { SPV.copy(w).project(camera); const x = (SPV.x * 0.5 + 0.5) * W, y = (-SPV.y * 0.5 + 0.5) * H; xy.push([x, y]); const el = SPOT.els[k]; el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px)'; el.style.visibility = SPV.z > 1 ? 'hidden' : ''; });
+if (SPOT.tag) { const R = xy.reduce((a, b) => (b[0] > a[0] ? b : a)); SPOT.tag.style.transform = 'translate(' + Math.max(8, Math.min(W - SPOT.tag.offsetWidth - 8, R[0] + 14)).toFixed(1) + 'px,' + Math.max(8, R[1] - 50).toFixed(1) + 'px)'; }
+if (SPOT.hintEl) { const L = xy.reduce((a, b) => (b[0] < a[0] ? b : a)); SPOT.hintEl.style.transform = 'translate(' + Math.max(8, Math.min(W - SPOT.hintEl.offsetWidth - 8, L[0] - SPOT.hintEl.offsetWidth + 10)).toFixed(1) + 'px,' + Math.min(H - 40, L[1] + 28).toFixed(1) + 'px)'; } }
+function spotLook(look, band, ms) { const H = innerHeight, W = innerWidth; let t = 0, b = H; if (band) { t = Math.max(0, Math.min(H, band[0])); b = Math.max(0, Math.min(H, band[1])); } if (b - t < 140) { t = 0; b = H; }
+const knee = look === 'knee', names = (knee ? ['femur-right', 'femur-left', 'tibia-right', 'tibia-left'] : ['l3', 'sacrum', 'l1'].concat(legNames())).filter((n) => parts[n]); if (!names.length) return false;
+const kn = knee ? ['right', 'left'].map(kneeAt).filter(Boolean) : null; if (knee && !kn.length) return false;
+const pts = knee ? kn.map((v) => v.toArray()) : posedPts(names); if (!pts.length) return false; const cam = new THREE.Vector3(0, knee ? 0.12 : 0.06, 1).applyQuaternion(RIG.bodyT).toArray(); let lo = Infinity, hi = -Infinity, pad;
+for (const q of pts) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); }
+if (knee) pad = Math.max(0.05, kn.length > 1 ? kn[0].distanceTo(kn[1]) * 0.8 : 0.1);
+else { pts.push([pts[0][0], lo - 0.06 * (hi - lo), pts[0][2]]); pad = 0.04 * (hi - lo); }
+const bh = b - t, fovB = Math.atan(Math.tan(camera.fov * Math.PI / 360) * bh / H) * 360 / Math.PI, f = AnatFrame(pts, cam, fovB, W / bh, pad);
+const dir = new THREE.Vector3(...cam).normalize(), right = new THREE.Vector3().crossVectors(camera.up, dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right).normalize();
+const world = new THREE.Vector3(...f.world).addScaledVector(up, ((t + b) / 2 - H / 2) * 2 * f.dist * Math.tan(camera.fov * Math.PI / 360) / H);
+SPOT.look = look; SPOT.band = band; fly({ site: names, cam, world, dist: f.dist, fit: true }, ms == null ? 1100 : ms); return true; }
+window.__spotsPlace = spotsPlace;
+window.__heroRefit = () => { if (SPOT.look && !MUS && spotLook(SPOT.look, SPOT.band, 1)) return; window.__heroFit(); };
+window.__spots = () => ({ on: SPOT.on, look: SPOT.look, n: SPOT.els.length, xy: SPOT.els.map((e) => e.style.transform) });
+addEventListener('message', (e) => { const d = e.data; if (e.source !== parent || !d || d.act !== 'spots') return; SPOT.on = !!d.on; SPOT.tap = !!d.tap; SPOT.hint = !!d.hint;
+const band = Array.isArray(d.band) && d.band.length === 2 && d.band.every((x) => typeof x === 'number' && isFinite(x)) ? [d.band[0], d.band[1]] : null;
+if (d.look === 'knee' || d.look === 'home') { if (!spotLook(d.look, band)) SPOT.look = ''; } else if (d.look === 'off') { SPOT.look = ''; SPOT.band = null; }
+spotsBuild(); });
 // one label layer at a time: the button names what a press shows next (injuries / muscles); aria-pressed = the tags are on the model
 function xRevealTxt(r) { r.setAttribute('aria-pressed', String(!xTagsOff)); const a = r.querySelector('.at'); if (a) a.textContent = xTagsOff ? AR.ui.xmusbtn : AR.ui.xshow; }
 function xRevealTog() { const r = document.getElementById('reveal'); if (!r || !xExplain() || r._xt) return; r._xt = 1; xRevealTxt(r);
@@ -7040,7 +7075,7 @@ cv0.addEventListener('pointerenter', () => { if (window.__webReady) __swayStart(
 // single-pointer alternative to the drag (WCAG 2.5.7): the parent posts {rotate: degrees}; the orbit turns by that much with a 300 ms ease
 addEventListener('message', (e) => { const d = e.data && e.data.rotate; if (typeof d !== 'number' || !isFinite(d)) return; const t0 = performance.now(), ax = new THREE.Vector3(0, 1, 0); let last = 0;
 const step = (t) => { const k = Math.min(1, (t - t0) / 300), q = k * k * (3 - 2 * k); camera.position.sub(controls.target).applyAxisAngle(ax, (q - last) * d * Math.PI / 180).add(controls.target); last = q; controls.update(); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
-addEventListener('resize', () => { requestAnimationFrame(() => window.__heroFit()); setTimeout(() => window.__heroFit(), 400); });
+addEventListener('resize', () => { requestAnimationFrame(() => window.__heroRefit()); setTimeout(() => window.__heroRefit(), 400); });
 cv0.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { const a = controls.getPolarAngle(); controls.minPolarAngle = controls.maxPolarAngle = a; } });
 const unlock = () => { controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI; };
 cv0.addEventListener('pointerup', unlock); cv0.addEventListener('pointercancel', unlock);
