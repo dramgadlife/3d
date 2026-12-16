@@ -7004,7 +7004,8 @@ window.__heroRefit = () => { if (SPOT.look && !MUS && spotLook(SPOT.look, SPOT.b
 window.__spots = () => ({ on: SPOT.on, look: SPOT.look, n: SPOT.els.length, xy: SPOT.els.map((e) => e.style.transform) });
 addEventListener('message', (e) => { const d = e.data; if (e.source !== parent || !d || d.act !== 'spots') return; SPOT.on = !!d.on; SPOT.tap = !!d.tap; SPOT.hint = !!d.hint;
 const band = Array.isArray(d.band) && d.band.length === 2 && d.band.every((x) => typeof x === 'number' && isFinite(x)) ? [d.band[0], d.band[1]] : null;
-if (d.look === 'knee' || d.look === 'home') { if (!spotLook(d.look, band)) SPOT.look = ''; } else if (d.look === 'off') { SPOT.look = ''; SPOT.band = null; }
+if (d.look === 'home' && !band) { SPOT.look = ''; SPOT.band = null; if (window.__heroFit) __heroFit(900); } // the blog's reset button on a computer: back to the hero's own front view (any case: legs, back or shoulder)
+else if (d.look === 'knee' || d.look === 'home') { if (!spotLook(d.look, band)) SPOT.look = ''; } else if (d.look === 'off') { SPOT.look = ''; SPOT.band = null; }
 spotsBuild(); });
 // one label layer at a time: the button names what a press shows next (injuries / muscles); aria-pressed = the tags are on the model
 function xRevealTxt(r) { r.setAttribute('aria-pressed', String(!xTagsOff)); const a = r.querySelector('.at'); if (a) a.textContent = xTagsOff ? AR.ui.xmusbtn : AR.ui.xshow; }
@@ -7056,12 +7057,12 @@ if (new URLSearchParams(location.search).get('hero') === '1') {
 controls.enableZoom = false; controls.enablePan = false; const cv0 = renderer.domElement;
 // full-bleed hero: one generic framing, the whole drawn body (every built part) from the front, centred and fitted to the CURRENT aspect (portrait or landscape)
 window.__hero = true; window.__wide = true;
-window.__heroFit = () => { // the app's own front view: lower trunk (l1) down to the feet, framed to the current aspect, ~92% of the height; the arms/head are not part of it
+window.__heroFit = (ms) => { // the app's own front view: lower trunk (l1) down to the feet, framed to the current aspect, ~92% of the height; the arms/head are not part of it
 const reg = (C && C.region) || '', two = (l) => l.flatMap((n) => [n, n + '-right', n + '-left']); const legsOn = reg !== 'shoulder' && reg !== 'spine'; // shoulder and back cases have no legs loaded: frame their own region, not the sacrum
 let names = (reg === 'shoulder' ? two(['clavicle', 'scapula', 'humerus', 'manubrium', 'sternum', 'rib-1', 'rib-2', 'rib-3', 'rib-4']) : reg === 'spine' ? two(['t12', 'l1', 'l2', 'l3', 'l4', 'l5', 'sacrum', 'hip']) : ['l3', 'sacrum', 'l1'].concat(legNames())).filter((n) => parts[n]); if (!names.length) names = ['l3', 'sacrum', 'l1'].concat(legNames()).filter((n) => parts[n]); if (!names.length) return; const pts = posedPts(names), cam = new THREE.Vector3(0, 0.06, 1).applyQuaternion(RIG.bodyT).toArray();
 let lo = Infinity, hi = -Infinity; for (const q of pts) { lo = Math.min(lo, q[1]); hi = Math.max(hi, q[1]); } if (legsOn) pts.push([pts[0][0], lo - 0.06 * (hi - lo), pts[0][2]]); // room under the feet: the knees land near 55% of the frame
 const f = AnatFrame(pts, cam, camera.fov, innerWidth / Math.max(1, innerHeight), (legsOn ? 0.04 : 0.3) * (hi - lo));
-fly(Object.assign({}, C, { site: names, cam, world: new THREE.Vector3(...f.world), dist: f.dist, fit: true }), 1); sLast = 0; sT = 0; if (window.__webReady) __swayStart(); };
+fly(Object.assign({}, C, { site: names, cam, world: new THREE.Vector3(...f.world), dist: f.dist, fit: true }), ms || 1); sLast = 0; sT = 0; if (window.__webReady) __swayStart(); };
 // hero rests facing the front and swings gently (timed by the wall clock: 16 s however slow the frames are) +-20 deg around it (sine, 8 s per cycle) for a bounded time: 2 full cycles, eased to rest at the front, then it sleeps (no RAF);
 // it plays again for 2 cycles on hover/touch of the hero; no swing at all under reduced motion; pauses with {pause} / {act:'vis'}
 const still = matchMedia('(prefers-reduced-motion: reduce)'), SW = 16; let sT = SW, sLast = 0, sPrev = 0, down = false, sRaf = 0; cv0.addEventListener('pointerdown', () => { down = true; }); addEventListener('pointerup', () => { down = false; if (window.__swayStart) __swayStart(); });
@@ -7070,14 +7071,16 @@ const dt = Math.max(0, (t - sPrev) / 1000); sPrev = t; sT = Math.min(SW, sT + dt
 camera.position.sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), (off - sLast) * Math.PI / 180).add(controls.target); sLast = off; controls.update(); if (window.__wake) __wake(300); if (sT < SW) sRaf = requestAnimationFrame(sway); };
 window.__swinging = () => sT < SW && !still.matches;
 const sstart = () => { if (still.matches || sRaf) return; sPrev = performance.now(); sRaf = requestAnimationFrame(sway); };
-window.__swayStart = () => { if (sT >= SW) { sT = 0; sLast = 0; } sstart(); }; window.__swayResume = () => { if (sT < SW) sstart(); };
+// once the visitor has turned the model by hand, the swing stops where it is (no jump back) and never starts again: the model stays where they left it
+let turned = false; cv0.addEventListener('pointerdown', (e) => { const x0 = e.clientX; const mv = (ev) => { if (Math.abs(ev.clientX - x0) > 8) { turned = true; sT = SW; sLast = 0; cv0.removeEventListener('pointermove', mv); } }; cv0.addEventListener('pointermove', mv); addEventListener('pointerup', () => cv0.removeEventListener('pointermove', mv), { once: true }); });
+window.__swayStart = () => { if (turned) return; if (sT >= SW) { sT = 0; sLast = 0; } sstart(); }; window.__swayResume = () => { if (sT < SW) sstart(); };
 cv0.addEventListener('pointerenter', () => { if (window.__webReady) __swayStart(); }); cv0.addEventListener('pointerdown', () => { if (window.__webReady) __swayStart(); });
 // single-pointer alternative to the drag (WCAG 2.5.7): the parent posts {rotate: degrees}; the orbit turns by that much with a 300 ms ease
 addEventListener('message', (e) => { const d = e.data && e.data.rotate; if (typeof d !== 'number' || !isFinite(d)) return; const t0 = performance.now(), ax = new THREE.Vector3(0, 1, 0); let last = 0;
 const step = (t) => { const k = Math.min(1, (t - t0) / 300), q = k * k * (3 - 2 * k); camera.position.sub(controls.target).applyAxisAngle(ax, (q - last) * d * Math.PI / 180).add(controls.target); last = q; controls.update(); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); });
 addEventListener('resize', () => { requestAnimationFrame(() => window.__heroRefit()); setTimeout(() => window.__heroRefit(), 400); });
 cv0.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') { const a = controls.getPolarAngle(); controls.minPolarAngle = controls.maxPolarAngle = a; } });
-const unlock = () => { controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI; };
+const unlock = () => { controls._sphericalDelta.phi = 0; controls.minPolarAngle = 0; controls.maxPolarAngle = Math.PI; }; // drop the tilt the locked drag piled up, or it plays out after release and the model tips out of the frame
 cv0.addEventListener('pointerup', unlock); cv0.addEventListener('pointercancel', unlock);
 }
 const dx = new URLSearchParams(location.search).get('dx'); let told = false;
