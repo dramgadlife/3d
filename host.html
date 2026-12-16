@@ -5,7 +5,7 @@
 // The page runs in web mode (web=1: no clinic UI, phone layout); its {inj3dReady} goes up to the blog from here.
 const q = new URLSearchParams(location.search), f = document.getElementById('f'), ep = () => performance.timeOrigin + performance.now();
 const BUILD = '0dde8e9f1d'; // set by pkg/make-site.cjs
-f.src = 'page.html?b=' + BUILD + '&web=1&dx=' + encodeURIComponent(q.get('dx') || 'acl') + (q.get('bare') ? '&bare=1' : '') + (q.get('hero') ? '&hero=1' : '') + (q.get('explain') ? '&explain=1' : '');
+f.src = 'page.html?b=' + BUILD + '&web=1&dx=' + encodeURIComponent(q.get('dx') || 'acl') + (q.get('bare') ? '&bare=1' : '') + (q.get('hero') ? '&hero=1' : '') + (q.get('full') === '1' ? '&full=1' : '') + (q.get('explain') ? '&explain=1' : '');
 window.EV = []; let sent = false;
 // the model files are saved on the device (Cache Storage, one cache per BUILD), so a second visit opens without downloading them again;
 // while they download, {act:'prog', p: 0..1} goes up to the blog so its loading bar shows real progress
@@ -30,7 +30,7 @@ const load = async (p) => {
 };
 const ready = fetch('catalog.json?b=' + BUILD).then((r) => r.json()).then((cat) => {
   const dx = q.get('dx') || 'acl', c = cat.cases.find((x) => x.key === dx || x.aliases.includes(dx)); if (!c) throw new Error('unknown dx ' + dx);
-  const order = ['pelvis', 'trunk', 'leg', 'arm', 'girdle'].filter((id) => c.segs.includes(id));
+  const FULL = q.get('full') === '1', order = ['pelvis', 'trunk', 'leg', 'arm', 'girdle'].filter((id) => FULL || c.segs.includes(id)); // full=1: the whole body (the blog's first view)
   // all the downloads start at once; the posts keep the order (the page's first paint waits for the core ones)
   // phones get the lighter copies in lite/ (about half the size); if one is missing, the full one loads instead
   const LITE = matchMedia('(max-width: 759px), (pointer: coarse)').matches, get = load;
@@ -43,6 +43,7 @@ addEventListener('message', async (e) => {
   if (e.source === parent && parent !== window && e.data && e.data.act === 'safe') { f.contentWindow.postMessage(e.data, '*'); return; } // blog -> viewer: the free rect of the hero (its overlays measured by the blog)
   if (e.source === parent && parent !== window && e.data && e.data.act === 'film') { const d = e.data; f.contentWindow.postMessage({ act: 'film', s: [].concat(d.s || []).map(String).filter((x) => /^[a-z-]+$/.test(x)).slice(0, 4), tags: typeof d.tags === 'boolean' ? d.tags : undefined }, '*'); return; } // blog -> viewer: the hero film moves the model with each line, and turns the injury tags off
   if (e.source === parent && parent !== window && e.data && e.data.act === 'mus') { f.contentWindow.postMessage({ act: 'mus', g: String(e.data.g || '').replace(/[^a-zA-Z-]/g, '').slice(0, 20), n: String(e.data.n || '').slice(0, 40), t: Array.isArray(e.data.t) ? e.data.t.slice(0, 3).map((x) => [String((x && x[0]) || '').slice(0, 20), String((x && x[1]) || '').slice(0, 240)]) : undefined }, '*'); return; }
+  if (e.source === parent && parent !== window && e.data && e.data.act === 'face') { f.contentWindow.postMessage({ act: 'face', z: /^(knee|lowback|ankle|shoulder)$/.test(String(e.data.z || '')) ? String(e.data.z) : '' }, '*'); return; } // blog -> viewer: a region was picked, turn the body so it faces you
   if (e.source === parent && parent !== window && e.data && e.data.act === 'spots') { const d = e.data; f.contentWindow.postMessage({ act: 'spots', on: !!d.on, tap: !!d.tap, hint: !!d.hint, look: /^(knee|home|off)$/.test(String(d.look || '')) ? String(d.look) : '', band: Array.isArray(d.band) && d.band.length === 2 ? d.band.map(Number) : undefined }, '*'); return; } // blog -> viewer: the knee dots of the mobile steps, and the framing of the knees / legs in the free band
   if (e.source === f.contentWindow && e.data && e.data.act === 'spot' && parent !== window) { parent.postMessage({ act: 'spot', z: e.data.z === 'knee' ? 'knee' : '' }, '*'); return; } // viewer -> blog: the patient tapped a knee dot
   if (e.source === parent && parent !== window && e.data && e.data.act === 'hold') { f.contentWindow.postMessage({ act: 'hold', on: !!e.data.on }, '*'); return; } // blog -> viewer: a tap paused / resumed the film // blog -> viewer: spotlight one muscle group
