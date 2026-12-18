@@ -7,51 +7,80 @@
 <style>
 body{margin:0;background:#000;color:#fff;font:15px system-ui,sans-serif;overflow:hidden}
 #v{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#info{position:fixed;top:0;inset-inline:0;z-index:2;background:rgba(0,0,0,.62);padding:8px 12px;font-size:13px;line-height:1.6}
+#info{position:fixed;top:0;inset-inline:0;z-index:2;background:rgba(0,0,0,.66);padding:8px 12px;font-size:13px;line-height:1.6;max-height:46vh;overflow:auto}
 #bar{position:fixed;bottom:0;inset-inline:0;z-index:2;display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap}
 button{font:600 14px system-ui,sans-serif;padding:9px 16px;border-radius:999px;border:0;background:#d4af5a;color:#1d1606}
 button.g{background:rgba(0,0,0,.55);color:#fff;border:1px solid #999}
+select{font:600 13px system-ui,sans-serif;padding:8px;border-radius:10px;max-width:78vw}
 </style>
 </head>
 <body>
 <video id="v" playsinline muted autoplay></video>
-<div id="info">اضغط «شغّل الكاميرا» واسمح بالكاميرا. هتعرض حجم الفيديو الحقيقي اللي الموبايل بيبعته ونسبة أبعاده.</div>
+<div id="info">اضغط «شغّل الكاميرا» واسمح بالكاميرا. الصفحة بتجيب الكاميرا الخلفية الأساسية (camera2 0) وتوريك حجم الفيديو الحقيقي وأسماء كل الكاميرات.</div>
 <div id="bar">
   <button id="go">شغّل الكاميرا</button>
-  <button id="fit" class="g">كامل (contain)</button>
   <button id="flip" class="g">لفّ الكاميرا</button>
+  <button id="fit" class="g">كامل (contain)</button>
 </div>
+<div style="position:fixed;bottom:62px;inset-inline:0;z-index:3;text-align:center"><select id="sel" hidden></select></div>
 <script>
-let st = null, facing = "environment", fit = "contain";
-const v = document.getElementById("v"), info = document.getElementById("info");
+let st = null, facing = "environment", fit = "contain", devs = [];
+const v = document.getElementById("v"), info = document.getElementById("info"), sel = document.getElementById("sel");
+function idxOf(d) { const m = /camera2[^\d]*(\d+)/i.exec(d.label || ""); return m ? +m[1] : 99; }
 function upd() {
   if (!st) return;
-  const t = st.getVideoTracks()[0], s = t.getSettings ? t.getSettings() : {};
+  const t = st.getVideoTracks()[0], s = t.getSettings ? t.getSettings() : {}, lb = t.label || "";
   const vw = v.videoWidth, vh = v.videoHeight;
   info.innerHTML =
+    "الكاميرا الشغالة: <b>" + (lb || "?") + "</b><br>" +
     "حجم الفيديو: <b>" + vw + "×" + vh + "</b> · نسبة " + (vw && vh ? (vw / vh).toFixed(2) : "?") +
-    "<br>الشاشة: " + innerWidth + "×" + innerHeight + " · نسبة " + (innerWidth / innerHeight).toFixed(2) +
-    "<br>المطلوب: facingMode=" + facing + " · 720×1280 · العرض: " + fit;
+    " · الشاشة: " + innerWidth + "×" + innerHeight + " (" + (innerWidth / innerHeight).toFixed(2) + ")<br>" +
+    "المطلوب: facingMode=" + facing + " · العرض: " + fit +
+    "<br>الكاميرات: " + devs.map(d => (d.deviceId === s.deviceId ? "✅ " : "• ") + (d.label || "?")).join(" — ");
   v.style.objectFit = fit === "contain" ? "contain" : "cover";
 }
-async function start() {
+function fillSel() {
+  sel.innerHTML = "";
+  devs.forEach(d => { const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || "?"; sel.appendChild(o); });
+  if (devs.length > 1) { sel.hidden = false; }
+}
+async function pickId() {
+  try {
+    devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput" && d.deviceId);
+    const re = facing === "environment" ? /(back|rear|environment)/i : /(front|user)/i;
+    let rel = devs.filter(d => re.test(d.label || ""));
+    const main = rel.filter(d => !/(ultra|tele|macro|depth|mono)/i.test(d.label || ""));
+    if (main.length) rel = main;
+    rel.sort((a, b) => idxOf(a) - idxOf(b));
+    return rel.length ? rel[0].deviceId : null;
+  } catch (e) { return null; }
+}
+const open = id => navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, width: { ideal: 720 }, height: { ideal: 1280 } } : { facingMode: { ideal: facing }, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false });
+async function start(id) {
   if (st) st.getTracks().forEach(t => t.stop());
   st = null;
   try {
-    st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false });
-    v.srcObject = st;
+    if (!id) id = await pickId();
+    let s = null;
+    if (id) { try { s = await open(id); } catch (e) { s = null; } }
+    if (!s) s = await open(null);
+    st = s; v.srcObject = st;
     await v.play().catch(() => {});
     v.onloadedmetadata = upd;
-    setTimeout(upd, 500);
+    setTimeout(upd, 600);
+    fillSel();
+    const cur = st.getVideoTracks()[0].getSettings().deviceId;
+    if (sel) sel.value = cur;
   } catch (e) { info.textContent = "خطأ: " + e.name + " — " + e.message; }
 }
-document.getElementById("go").onclick = start;
+document.getElementById("go").onclick = () => start();
 document.getElementById("fit").onclick = e => {
   fit = fit === "contain" ? "cover" : "contain";
   e.target.textContent = fit === "contain" ? "كامل (contain)" : "ملء الشاشة (cover)";
   upd();
 };
 document.getElementById("flip").onclick = () => { facing = facing === "environment" ? "user" : "environment"; start(); };
+sel.onchange = () => start(sel.value);
 </script>
 </body>
 </html>
