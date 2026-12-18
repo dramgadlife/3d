@@ -5,72 +5,98 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>اختبار الكاميرا</title>
 <style>
+*{box-sizing:border-box}
 body{margin:0;background:#000;color:#fff;font:15px system-ui,sans-serif;overflow:hidden}
-#v{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
-#info{position:fixed;top:0;inset-inline:0;z-index:2;background:rgba(0,0,0,.66);padding:8px 12px;font-size:13px;line-height:1.6;max-height:46vh;overflow:auto}
-#bar{position:fixed;bottom:0;inset-inline:0;z-index:2;display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap}
+#v{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1}
+#info{position:fixed;top:0;inset-inline:0;z-index:2;background:rgba(0,0,0,.72);padding:8px 12px;font-size:12.5px;line-height:1.55;max-height:34vh;overflow:auto}
+#info b{color:#ffd98a}
+#cams{font-size:11.5px;color:#cfd8cf;margin-top:2px}
+#bar{position:fixed;bottom:0;inset-inline:0;z-index:3;display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap;background:linear-gradient(transparent,rgba(0,0,0,.6))}
 button{font:600 14px system-ui,sans-serif;padding:9px 16px;border-radius:999px;border:0;background:#d4af5a;color:#1d1606}
 button.g{background:rgba(0,0,0,.55);color:#fff;border:1px solid #999}
-select{font:600 13px system-ui,sans-serif;padding:8px;border-radius:10px;max-width:78vw}
+#selbox{position:fixed;bottom:62px;inset-inline:0;z-index:4;text-align:center}
+select{font:600 13px system-ui,sans-serif;padding:8px 10px;border-radius:10px;max-width:86vw;background:#fff;color:#000}
 </style>
 </head>
 <body>
 <video id="v" playsinline muted autoplay></video>
-<div id="info">اضغط «شغّل الكاميرا» واسمح بالكاميرا. الصفحة بتجيب الكاميرا الخلفية الأساسية (camera2 0) وتوريك حجم الفيديو الحقيقي وأسماء كل الكاميرات.</div>
+<div id="info">اضغط «شغّل الكاميرا» واسمح بالكاميرا. الصفحة بتختار تلقائيًا الكاميرا الخلفية الأساسية (camera 0) زي كاميرا الموبايل، وتقدر تجرّب أي كاميرا تانية من القائمة تحت للمقارنة.</div>
+<div id="selbox"><select id="sel" hidden></select></div>
 <div id="bar">
   <button id="go">شغّل الكاميرا</button>
   <button id="flip" class="g">لفّ الكاميرا</button>
   <button id="fit" class="g">كامل (contain)</button>
 </div>
-<div style="position:fixed;bottom:62px;inset-inline:0;z-index:3;text-align:center"><select id="sel" hidden></select></div>
 <script>
 let st = null, facing = "environment", fit = "contain", devs = [];
 const v = document.getElementById("v"), info = document.getElementById("info"), sel = document.getElementById("sel");
+const esc = s => String(s || "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]));
 function idxOf(d) { const m = /camera2[^\d]*(\d+)/i.exec(d.label || ""); return m ? +m[1] : 99; }
+async function listDevs() {
+  try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput" && d.deviceId); }
+  catch (e) { devs = []; }
+  return devs;
+}
+async function pickId() {
+  await listDevs();
+  const re = facing === "environment" ? /(back|rear|environment)/i : /(front|user)/i;
+  let rel = devs.filter(d => re.test(d.label || ""));
+  const main = rel.filter(d => !/(ultra|tele|macro|depth|mono)/i.test(d.label || ""));
+  if (main.length) rel = main;
+  rel.sort((a, b) => idxOf(a) - idxOf(b));
+  return rel.length ? rel[0].deviceId : null;
+}
+const open = id => navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, width: { ideal: 720 }, height: { ideal: 1280 } } : { facingMode: { ideal: facing }, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false });
 function upd() {
   if (!st) return;
   const t = st.getVideoTracks()[0], s = t.getSettings ? t.getSettings() : {}, lb = t.label || "";
   const vw = v.videoWidth, vh = v.videoHeight;
   info.innerHTML =
-    "الكاميرا الشغالة: <b>" + (lb || "?") + "</b><br>" +
-    "حجم الفيديو: <b>" + vw + "×" + vh + "</b> · نسبة " + (vw && vh ? (vw / vh).toFixed(2) : "?") +
-    " · الشاشة: " + innerWidth + "×" + innerHeight + " (" + (innerWidth / innerHeight).toFixed(2) + ")<br>" +
-    "المطلوب: facingMode=" + facing + " · العرض: " + fit +
-    "<br>الكاميرات: " + devs.map(d => (d.deviceId === s.deviceId ? "✅ " : "• ") + (d.label || "?")).join(" — ");
+    '<div>الكاميرا الشغالة: <b dir="ltr">' + esc(lb) + '</b></div>' +
+    '<div dir="ltr">video: ' + vw + ' x ' + vh + ' (ratio ' + (vw && vh ? (vw / vh).toFixed(2) : '?') + ') | screen: ' + innerWidth + ' x ' + innerHeight + ' (ratio ' + (innerWidth / innerHeight).toFixed(2) + ')</div>' +
+    '<div>العرض: ' + fit + ' · المطلوب: facingMode=' + facing + '</div>' +
+    '<div id="cams">الكاميرات:</div>';
+  const box = document.getElementById("cams");
+  devs.forEach(d => {
+    const row = document.createElement("div");
+    row.dir = "ltr"; row.style.textAlign = "right";
+    row.textContent = (d.deviceId === s.deviceId ? "✅ " : "• ") + (d.label || "?");
+    box.appendChild(row);
+  });
   v.style.objectFit = fit === "contain" ? "contain" : "cover";
 }
-function fillSel() {
+function fillSel(cur) {
   sel.innerHTML = "";
   devs.forEach(d => { const o = document.createElement("option"); o.value = d.deviceId; o.textContent = d.label || "?"; sel.appendChild(o); });
-  if (devs.length > 1) { sel.hidden = false; }
+  if (cur) sel.value = cur;
+  sel.hidden = devs.length < 2;
 }
-async function pickId() {
-  try {
-    devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput" && d.deviceId);
-    const re = facing === "environment" ? /(back|rear|environment)/i : /(front|user)/i;
-    let rel = devs.filter(d => re.test(d.label || ""));
-    const main = rel.filter(d => !/(ultra|tele|macro|depth|mono)/i.test(d.label || ""));
-    if (main.length) rel = main;
-    rel.sort((a, b) => idxOf(a) - idxOf(b));
-    return rel.length ? rel[0].deviceId : null;
-  } catch (e) { return null; }
-}
-const open = id => navigator.mediaDevices.getUserMedia({ video: id ? { deviceId: { exact: id }, width: { ideal: 720 }, height: { ideal: 1280 } } : { facingMode: { ideal: facing }, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false });
 async function start(id) {
   if (st) st.getTracks().forEach(t => t.stop());
   st = null;
   try {
-    if (!id) id = await pickId();
     let s = null;
-    if (id) { try { s = await open(id); } catch (e) { s = null; } }
-    if (!s) s = await open(null);
+    if (!id) {
+      const mainId = await pickId();
+      if (mainId) { try { s = await open(mainId); } catch (e) { s = null; } }
+      if (!s) {
+        s = await open(null);
+        try {
+          const cur = s.getVideoTracks()[0].getSettings().deviceId;
+          const pick = await pickId();
+          if (pick && pick !== cur) {
+            s.getTracks().forEach(t => t.stop());
+            try { s = await open(pick); } catch (e2) { s = await open(null); }
+          }
+        } catch (e) {}
+      }
+    } else { s = await open(id); await listDevs(); }
     st = s; v.srcObject = st;
     await v.play().catch(() => {});
     v.onloadedmetadata = upd;
     setTimeout(upd, 600);
-    fillSel();
     const cur = st.getVideoTracks()[0].getSettings().deviceId;
-    if (sel) sel.value = cur;
+    fillSel(cur);
   } catch (e) { info.textContent = "خطأ: " + e.name + " — " + e.message; }
 }
 document.getElementById("go").onclick = () => start();
