@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>اختبار الكاميرا</title>
+<style>
+body{margin:0;background:#000;color:#fff;font:15px system-ui,sans-serif;overflow:hidden}
+#v{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#info{position:fixed;top:0;inset-inline:0;z-index:2;background:rgba(0,0,0,.62);padding:8px 12px;font-size:13px;line-height:1.6}
+#bar{position:fixed;bottom:0;inset-inline:0;z-index:2;display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap}
+button{font:600 14px system-ui,sans-serif;padding:9px 16px;border-radius:999px;border:0;background:#d4af5a;color:#1d1606}
+button.g{background:rgba(0,0,0,.55);color:#fff;border:1px solid #999}
+</style>
+</head>
+<body>
+<video id="v" playsinline muted autoplay></video>
+<div id="info">اضغط «شغّل الكاميرا» واسمح بالكاميرا. هتعرض حجم الفيديو الحقيقي اللي الموبايل بيبعته ونسبة أبعاده.</div>
+<div id="bar">
+  <button id="go">شغّل الكاميرا</button>
+  <button id="fit" class="g">كامل (contain)</button>
+  <button id="flip" class="g">لفّ الكاميرا</button>
+</div>
+<script>
+let st = null, facing = "environment", fit = "contain";
+const v = document.getElementById("v"), info = document.getElementById("info");
+function upd() {
+  if (!st) return;
+  const t = st.getVideoTracks()[0], s = t.getSettings ? t.getSettings() : {};
+  const vw = v.videoWidth, vh = v.videoHeight;
+  info.innerHTML =
+    "حجم الفيديو: <b>" + vw + "×" + vh + "</b> · نسبة " + (vw && vh ? (vw / vh).toFixed(2) : "?") +
+    "<br>الشاشة: " + innerWidth + "×" + innerHeight + " · نسبة " + (innerWidth / innerHeight).toFixed(2) +
+    "<br>المطلوب: facingMode=" + facing + " · 720×1280 · العرض: " + fit;
+  v.style.objectFit = fit === "contain" ? "contain" : "cover";
+}
+async function start() {
+  if (st) st.getTracks().forEach(t => t.stop());
+  st = null;
+  try {
+    st = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 720 }, height: { ideal: 1280 } }, audio: false });
+    v.srcObject = st;
+    await v.play().catch(() => {});
+    v.onloadedmetadata = upd;
+    setTimeout(upd, 500);
+  } catch (e) { info.textContent = "خطأ: " + e.name + " — " + e.message; }
+}
+document.getElementById("go").onclick = start;
+document.getElementById("fit").onclick = e => {
+  fit = fit === "contain" ? "cover" : "contain";
+  e.target.textContent = fit === "contain" ? "كامل (contain)" : "ملء الشاشة (cover)";
+  upd();
+};
+document.getElementById("flip").onclick = () => { facing = facing === "environment" ? "user" : "environment"; start(); };
+</script>
+</body>
+</html>
