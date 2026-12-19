@@ -1,7 +1,7 @@
 /* Amgad Life — English layer. Arabic stays the source; when the visitor picks English, visible Arabic text is swapped from i18n/en.json.
    Text that isn't in the dictionary stays Arabic (and is listed in window.__i18nMiss for the next round of translation). */
 (function () {
-  var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "2", M3D = "dramgadlife.github.io/3d/";
+  var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "3", M3D = "dramgadlife.github.io/3d/";
   var framed = false; try { framed = window.top !== window; } catch (e) { framed = true; }
   var q = null; try { q = new URLSearchParams(location.search).get("lang"); } catch (e) {}
   var lang = "ar";
@@ -65,14 +65,14 @@
     if (!s || !AR.test(s)) return s;
     var s2 = s.replace(MARKS, "").replace(DIG, function (c) { return String(c.charCodeAt(0) - 0x660); });
     if (!AR.test(s2)) return s2;
-    var k = norm(s2), t = one(k);
+    var k = norm(s2), t = one(norm(s.replace(MARKS, ""))); if (t == null) t = one(k);
     if (t != null) return s2.replace(s2.trim(), t);
     if (RX) { var out = s2.replace(RX, function (m) { return D[m] != null ? D[m] : m; }); if (out !== s2 && !AR.test(out)) return out; }
     miss.add(k); return s;
   }
   var ATTRS = ["title", "alt", "aria-label", "placeholder"], DONE = new WeakMap();
   function walk(n) {
-    if (n.nodeType === 3) { var v = n.nodeValue; if (DONE.get(n) === v) return; if (AR.test(v)) { var t = tr(v); if (t !== v) { n.nodeValue = t; DONE.set(n, t); } } return; }
+    if (n.nodeType === 3) { var v = n.nodeValue; if (DONE.get(n) === v) return; if (AR.test(v)) { var t = tr(v); if (t !== v) { n.nodeValue = t; DONE.set(n, t); if (framed && n.parentNode && n.parentNode.style) n.parentNode.style.direction = "ltr"; } } return; }
     if (n.nodeType !== 1) return;
     var tag = n.nodeName; if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA" || n.isContentEditable) return;
     if (n.closest && n.closest("[data-i18n-skip]")) return;
