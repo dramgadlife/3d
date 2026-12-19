@@ -1,11 +1,12 @@
 /* Amgad Life — English layer. Arabic stays the source; when the visitor picks English, visible Arabic text is swapped from i18n/en.json.
    Text that isn't in the dictionary stays Arabic (and is listed in window.__i18nMiss for the next round of translation). */
 (function () {
-  var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "4", M3D = "dramgadlife.github.io/3d/";
+  var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "5", M3D = "dramgadlife.github.io/3d/";
   var framed = false; try { framed = window.top !== window; } catch (e) { framed = true; }
+  var onBlog = !framed && /blogspot\.com$/.test(location.hostname);
   var q = null; try { q = new URLSearchParams(location.search).get("lang"); } catch (e) {}
   var lang = "ar";
-  if (framed) lang = q === "en" ? "en" : "ar";
+  if (!onBlog) lang = q === "en" ? "en" : "ar";
   else {
     try { if (q === "en" || q === "ar") localStorage.setItem(KEY, q); } catch (e) {}
     try { lang = localStorage.getItem(KEY) || "ar"; } catch (e) {}
@@ -26,7 +27,7 @@
   var st = document.createElement("style");
   st.textContent = ".nlang{background:none;border:1px solid rgba(226,194,122,.55);color:#e2c27a;border-radius:999px;padding:5px 12px;font:600 13px/1 system-ui,sans-serif;cursor:pointer;margin-inline:6px;vertical-align:middle}.nlang:hover{background:rgba(226,194,122,.12)}html.al-en .vob{display:none!important}";
   (document.head || root).appendChild(st);
-  if (!framed) { var tries = 0; (function t() { if (!toggle() && ++tries < 60) setTimeout(t, 250); })(); }
+  if (onBlog) { var tries = 0; (function t() { if (!toggle() && ++tries < 60) setTimeout(t, 250); })(); }
   if (lang !== "en") return;
 
   // the 3D viewer pages on GitHub Pages get lang=en too, so their text switches as well
@@ -38,10 +39,10 @@
     list.forEach(function (n) { var at = n.tagName === "A" ? "href" : "src", v = n.getAttribute(at), u = addLang(v); if (u) n.setAttribute(at, u); });
   };
   var PREV3D = false; try { PREV3D = localStorage.getItem("al3dPreview") === "1"; } catch (e) {}
-  if (!framed && PREV3D) new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === "attributes") fix3d(m.target); else for (var j = 0; j < m.addedNodes.length; j++) fix3d(m.addedNodes[j]); }); })
+  if (onBlog && PREV3D) new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === "attributes") fix3d(m.target); else for (var j = 0; j < m.addedNodes.length; j++) fix3d(m.addedNodes[j]); }); })
     .observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src", "href"]});
-  root.classList.add("al-en"); root.setAttribute("lang", "en"); if (!framed) root.setAttribute("dir", "ltr");
-  var hide = document.createElement("style"); hide.textContent = framed ? "" : "html.al-en body{opacity:0}"; (document.head || root).appendChild(hide);
+  root.classList.add("al-en"); root.setAttribute("lang", "en"); if (onBlog) root.setAttribute("dir", "ltr");
+  var hide = document.createElement("style"); hide.textContent = onBlog ? "html.al-en body{opacity:0}" : ""; (document.head || root).appendChild(hide);
   var show = function () { if (hide.parentNode) hide.parentNode.removeChild(hide); };
   setTimeout(show, 3000);
 
@@ -72,7 +73,7 @@
   }
   var ATTRS = ["title", "alt", "aria-label", "placeholder"], DONE = new WeakMap();
   function walk(n) {
-    if (n.nodeType === 3) { var v = n.nodeValue; if (DONE.get(n) === v) return; if (AR.test(v)) { var t = tr(v); if (t !== v) { n.nodeValue = t; DONE.set(n, t); if (framed && n.parentNode && n.parentNode.style) n.parentNode.style.direction = "ltr"; } } return; }
+    if (n.nodeType === 3) { var v = n.nodeValue; if (DONE.get(n) === v) return; if (AR.test(v)) { var t = tr(v); if (t !== v) { n.nodeValue = t; DONE.set(n, t); if (!onBlog && n.parentNode && n.parentNode.style) n.parentNode.style.direction = "ltr"; } } return; }
     if (n.nodeType !== 1) return;
     var tag = n.nodeName; if (tag === "SCRIPT" || tag === "STYLE" || tag === "TEXTAREA" || n.isContentEditable) return;
     if (n.closest && n.closest("[data-i18n-skip]")) return;
