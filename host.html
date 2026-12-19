@@ -6,7 +6,7 @@
 const q = new URLSearchParams(location.search), f = document.getElementById('f'), ep = () => performance.timeOrigin + performance.now();
 const BUILD = '0dde8e9f1d'; // set by pkg/make-site.cjs
 f.src = 'page.html?b=' + BUILD + '&web=1&dx=' + encodeURIComponent(q.get('dx') || 'acl') + (q.get('bare') ? '&bare=1' : '') + (q.get('hero') ? '&hero=1' : '') + (q.get('full') === '1' ? '&full=1' : '') + (q.get('explain') ? '&explain=1' : '') + (q.get('lang') === 'en' ? '&lang=en' : '');
-if (q.get('lang') === 'en') f.addEventListener('load', () => { try { const d = f.contentDocument; if (d && !d.getElementById('al-i18n')) { const s = d.createElement('script'); s.id = 'al-i18n'; s.src = 'i18n/i18n.js?v=2'; (d.head || d.documentElement).appendChild(s); } } catch (e) {} }); // English layer for the viewer's text (i18n/i18n.js)
+if (q.get('lang') === 'en') f.addEventListener('load', () => { try { const d = f.contentDocument; if (d && !d.getElementById('al-i18n')) { const s = d.createElement('script'); s.id = 'al-i18n'; s.src = 'i18n/i18n.js?v=3'; (d.head || d.documentElement).appendChild(s); } } catch (e) {} }); // English layer for the viewer's text (i18n/i18n.js)
 window.EV = []; let sent = false;
 // the model files are saved on the device (Cache Storage, one cache per BUILD), so a second visit opens without downloading them again;
 // while they download, {act:'prog', p: 0..1} goes up to the blog so its loading bar shows real progress
