@@ -5160,7 +5160,7 @@ addEventListener('message', (e) => { if (e.data && e.data.pause !== undefined) w
 for (const t of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'keydown', 'touchstart', 'click', 'input', 'resize']) addEventListener(t, () => window.__wake(), { capture: true, passive: true });
 if (!document.documentElement.classList.contains('bare')) {
 const cv = document.createElement('canvas'); cv.width = 256; cv.height = 48; const x = cv.getContext('2d');
-x.font = '700 22px system-ui, sans-serif'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 4; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('Dr Amgad Life', 4, 25);
+x.font = '700 22px system-ui, sans-serif'; x.textBaseline = 'middle'; x.shadowColor = 'rgba(0,0,0,.7)'; x.shadowBlur = 4; x.fillStyle = 'rgba(255,255,255,.55)'; x.fillText('© Amgad Life', 4, 25);
 const tex = new THREE.CanvasTexture(cv), spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }));
 const hudS = new THREE.Scene(), hudC = new THREE.OrthographicCamera(0, 1, 1, 0, 0, 10), r0 = renderer.render.bind(renderer), sz = new THREE.Vector2(); hudS.add(spr); spr.center.set(0, 0);
 renderer.render = (s, c) => { r0(s, c); if (s === hudS || !renderer.getRenderTarget) return; if (renderer.getRenderTarget()) return;
@@ -5993,7 +5993,7 @@ return out.map((t) => '<p class="note">' + esc(t) + '</p>').join('');
 }
 const FOOT = {
 acl: { fem: { c: [-7.0, -7.0, 22.0], n: [0.92, -0.37, -0.12], l: [0.45, 0.55, 0.71], a: 8.5, b: 4.5 },
-tib: { c: [5.3, 9.0, 0.0], n: [0, 0, 1], l: [0.15, 0.99, 0], a: 8.8, b: 5.1 }, waist: 0.62, twist: 0.35 },
+tib: { c: [5.3, 9.0, 0.0], n: [0, 0, 1], l: [0.15, 0.99, 0], a: 8.8, b: 5.1 }, waist: 0.85, twist: 0.7, thick: 1.6, bundles: 1, sink: 0.006, n: 60 }, // Dec 19: stronger ACL (owner), two bundles AM + PL
 pcl: { fem: { c: [10.0, 1.0, 14.0], n: [-0.96, 0, -0.28], l: [0, 0.96, -0.28], a: 8.0, b: 4.7 },
 tib: { c: [-4.0, -16.0, -11.0], n: [-0.28, -0.88, 0.39], l: [1, 0, 0], a: 6.5, b: 5.5 }, waist: 0.7, twist: -0.3 },
 };
@@ -6003,10 +6003,10 @@ const n = kv(f.n).normalize(), l = kv(f.l); l.addScaledVector(n, -l.dot(n)).norm
 return { c: kv(f.c).multiplyScalar(0.001).add(K), n, l, s, a: f.a * 0.001, b: f.b * 0.001 };
 }
 const disc = (N) => Array.from({ length: N }, (_, i) => { const r = Math.sqrt((i + 0.5) / N), t = i * 2.39996; return [r * Math.cos(t), r * Math.sin(t)]; });
-function fibreGeometry(paths, radius, sides = 7) {
+function fibreGeometry(paths, radius, sides = 7, shadeOf = null) {
 const P = [], C = [], I = []; const tmp = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
 paths.forEach((path, f) => {
-const shade = 0.9 + 0.1 * ((f * 7919) % 13) / 12, base = P.length / 3;
+const shade = (shadeOf ? shadeOf(f) : 1) * (0.9 + 0.1 * ((f * 7919) % 13) / 12), base = P.length / 3;
 for (let j = 0; j < path.length; j++) {
 const d = tmp.subVectors(path[Math.min(j + 1, path.length - 1)], path[Math.max(j - 1, 0)]).normalize();
 e1.set(0, 1, 0).cross(d); if (e1.lengthSq() < 1e-6) e1.set(1, 0, 0).cross(d); e1.normalize(); e2.crossVectors(d, e1);
@@ -6021,8 +6021,9 @@ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float
 g.setIndex(I); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
 function cruciate(spec, K, N = 36, steps = 26) {
+if (spec.n) N = spec.n;
 const F = footFrame(spec.fem, K), T = footFrame(spec.tib, K), pts = disc(N);
-const at = (fr, x, y) => fr.c.clone().addScaledVector(fr.l, x * fr.a).addScaledVector(fr.s, y * fr.b).addScaledVector(fr.n, -0.0025);
+const at = (fr, x, y) => fr.c.clone().addScaledVector(fr.l, x * fr.a).addScaledVector(fr.s, y * fr.b).addScaledVector(fr.n, -(spec.sink || 0.0025));
 let best = null;
 for (const sx of [1, -1]) for (const sy of [1, -1]) {
 const v = pts.map(([x, y]) => at(T, sx * x, sy * y).sub(at(F, x, y))), m = v.reduce((p, q) => p.add(q), new THREE.Vector3()).multiplyScalar(1 / N);
@@ -6035,8 +6036,8 @@ for (let j = 0; j <= steps; j++) { const t = j / steps, w = 1 - (1 - spec.waist)
 out.push(a.clone().lerp(b, t).sub(c).multiplyScalar(w).add(c)); }
 return out;
 });
-const area = Math.PI * Math.min(F.a * F.b, T.a * T.b) * spec.waist * spec.waist, rMid = Math.sqrt(area / N / Math.PI) * 1.3;
-return fibreGeometry(paths, (t) => rMid / spec.waist * (1 - (1 - spec.waist) * Math.sin(Math.PI * t)));
+const area = Math.PI * Math.min(F.a * F.b, T.a * T.b) * spec.waist * spec.waist, rMid = Math.sqrt(area / N / Math.PI) * 1.3 * (spec.thick || 1);
+return fibreGeometry(paths, (t) => rMid / spec.waist * (1 - (1 - spec.waist) * Math.sin(Math.PI * t)), 7, spec.bundles ? (f) => (pts[f][0] * cs - pts[f][1] * sn > 0 ? 1 : 0.72) : null);
 }
 function patellarTendon(sd, K) {
 const pp = parts['patella-' + sd].geometry.attributes.position, tp = parts['tibia-' + sd].geometry.attributes.position, v = new THREE.Vector3();
@@ -6365,7 +6366,7 @@ const I = introOf(); document.getElementById('card').innerHTML = '<div class="ey
 '<div class="row"><button id="reveal" class="cta">Show the injury: ' + esc(C.inj) + '</button></div>' +
 '<div class="grp"><h3>Muscle groups</h3><div class="legend2">' + I.legend
 .map(([g, nm]) => '<button data-lg="' + g + '"><i style="background:#' + TONE[g].toString(16).padStart(6, '0') + '"></i>' + nm + '</button>').join('') + '</div></div>' +
-'<div class="credit">Drag to rotate · pinch to zoom. BodyParts3D © DBCLS (CC BY-SA 2.1 JP) · Z-Anatomy (CC BY-SA 4.0)</div>';
+'<div class="credit">Drag to rotate · pinch to zoom. BodyParts3D © DBCLS (CC BY-SA 2.1 JP) · Z-Anatomy (CC BY-SA 4.0), adapted by Amgad Life · Site, design &amp; texts © 2026 Amgad Life</div>';
 document.getElementById('reveal').onclick = reveal;
 document.querySelectorAll('[data-lg]').forEach((b) => { b.onclick = () => { pickGroup(b.dataset.lg); }; }); return;
 }
@@ -6378,7 +6379,7 @@ document.getElementById('card').innerHTML = '<div class="eyebrow">' + stepLayers
 (stepLayers.includes('hurt') ? '<p class="ar">' + C.ar + '</p><div class="grp"><h3><i style="background:var(--red)"></i>Injured</h3><div class="it" style="color:var(--red)">' + caseSite().map((n) => '<button data-site="' + n + '">' + esc(NAMES[n]) + '</button>').join('') + '</div></div>' +
 (C.neglect ? '<div class="risk-box"><h4>لو اتهملت</h4><p class="ar">' + esc(C.neglect[0]) + '</p><span class="ref">' + esc(C.neglect[1]) + '</span></div>' : '') : '') +
 (stepLayers.includes('pain') ? painHtml() : '') + (stepLayers.includes('sec') ? sec('Affected by the injury', 'var(--orange)', layerGroups('sec')) : '') + (stepLayers.includes('risk') ? sec('Risk factors', 'var(--violet)', C.risk) : '') + (stepLayers.includes('test') ? foundHtml() : '') +
-'<div class="credit">Drag to rotate · pinch to zoom. BodyParts3D © DBCLS (CC BY-SA 2.1 JP) · Z-Anatomy (CC BY-SA 4.0)</div>';
+'<div class="credit">Drag to rotate · pinch to zoom. BodyParts3D © DBCLS (CC BY-SA 2.1 JP) · Z-Anatomy (CC BY-SA 4.0), adapted by Amgad Life · Site, design &amp; texts © 2026 Amgad Life</div>';
 document.querySelectorAll('[data-g]').forEach((el) => { el.onclick = () => pickGroup(el.dataset.g); });
 document.querySelectorAll('[data-site]').forEach((el) => { el.onclick = () => { playing = true; phase = 0; toSite(el.dataset.site); }; });
 return;
@@ -6392,7 +6393,7 @@ document.getElementById('card').innerHTML = '<div class="eyebrow">' + (onSite ? 
 (sec('Weak on the assessment' + (pt.sample ? ' · sample data' : ''), 'var(--blue)', pt.test || []) +
 sec('Affected by the injury', 'var(--orange)', C.sec) + sec('Risk factors', 'var(--violet)', C.risk)) + programHtml() + machinesHtml() +
 '<p class="note"><b>How it happens:</b> ' + cite(C.cause) + (C.note ? '<br>' + esc(C.note) : '') + '</p>' +
-'<div class="credit">Drag to rotate · pinch to zoom · tap a name or a structure. BodyParts3D © DBCLS (CC BY-SA 2.1 JP) · Z-Anatomy (CC BY-SA 4.0)</div>';
+'<div class="credit">Drag to rotate · pinch to zoom · tap a name or a structure. BodyParts3D © DBCLS (CC BY-SA 2.1 JP) · Z-Anatomy (CC BY-SA 4.0), adapted by Amgad Life · Site, design &amp; texts © 2026 Amgad Life</div>';
 const p = document.getElementById('play'); if (p) p.onclick = () => { playing = !playing; showCard(); };
 const b = document.getElementById('back'); if (b) b.onclick = () => { playing = true; phase = 0; reveal(); };
 const lg = document.getElementById('leg'); if (lg) lg.onclick = () => { playing = true; phase = 0; apply(pt, true); };

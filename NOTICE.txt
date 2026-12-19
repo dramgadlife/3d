@@ -4,7 +4,7 @@ The 3D anatomy model in this folder (seg-*.glb) is ADAPTED from:
   - Z-Anatomy (https://github.com/LluisV/Z-Anatomy), licensed CC BY-SA 4.0
   - which is based on BodyParts3D, (c) The Database Center for Life Science (DBCLS)
 
-Changes made: segmented by body region, simplified and quantized, skin weights and
+Adapted by Amgad Life. Changes made: segmented by body region, simplified and quantized, skin weights and
 normals pre-computed for web display, colours and grouping for rehabilitation teaching.
 
 These adapted model files are shared under the same licence:
@@ -13,7 +13,7 @@ These adapted model files are shared under the same licence:
 
 You may download, use and adapt them under that licence, with attribution as above.
 The texts, explanations, design and the doctor's own materials on the website are
-(c) 2026 Dr Amgad Nabil — all rights reserved. This viewer is general education, not a medical diagnosis.
+(c) 2026 Amgad Life (Dr Amgad Nabil) — all rights reserved. This viewer is general education, not a medical diagnosis.
 
 Files: host.html, page.html (viewer), catalog.json, seg-pelvis.glb, seg-trunk.glb,
 seg-leg.glb, seg-arm.glb, seg-girdle.glb, posters/*.webp
