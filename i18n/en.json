@@ -481,7 +481,7 @@
  "كلّمنا على واتساب": "Contact us on WhatsApp",
  "تمام": "OK",
  "إغلاق": "Close",
- "بيجهّز العرض الحي…": "Preparing the live view…",
+ "بيجهّز العرض الحي…": "Getting the live view ready…",
  "ابدأ تقييم إصابتك مجانًا": "Start your free injury assessment",
  "د. أمجد بيراجعه بنفسه": "Dr. Amgad reviews it himself",
  "بنجهّز جسمك ثلاثي الأبعاد…": "Preparing your 3D body…",
@@ -1190,5 +1190,16 @@
  "الضهر من ورا": "Back",
  "الصدر": "Chest",
  "(يمين)": "(right)",
- "(شمال)": "(left)"
+ "(شمال)": "(left)",
+ "قطع الرباط الصليبي الأمامي (ACL)": "Anterior cruciate ligament tear (ACL)",
+ "الرباط ده جوه المفصل وبيمنع عظمة الساق تتزحلق لقدام.": "This ligament sits inside the joint and stops the shin bone from sliding forward.",
+ "قطع الغضروف الداخلي للركبة": "Medial meniscus tear",
+ "الغضروف الداخلي مخدّة بتوزّع الحِمل على الركبة.": "The medial meniscus is a cushion that spreads the load across the knee.",
+ "ألم أسفل الضهر من غير سبب بنيوي واضح.": "Lower back pain without a clear structural cause.",
+ "التواء الكاحل الخارجي (ATFL)": "Lateral ankle sprain (ATFL)",
+ "الالتواء الخارجي: الرباط ATFL بيتشد أو يتقطع لما القدم تتلف لجوه وهي مفرودة لتحت.": "Lateral sprain: the ATFL ligament stretches or tears when the foot rolls inward while pointed down.",
+ "مزق وتر الكتف (Supraspinatus)": "Shoulder tendon tear (supraspinatus)",
+ "المزق غالباً في وتر الـ Supraspinatus عند اتصاله بالـ Humerus من فوق.": "The tear is usually in the supraspinatus tendon where it attaches to the top of the humerus.",
+ "النسخة الخفيفة": "Light version",
+ "العرض الحي مش متاح دلوقتي — الصورة والشرح قدامك": "The live view isn't available right now — the picture and the explanation are here"
 }
