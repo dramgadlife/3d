@@ -1,7 +1,7 @@
 /* Amgad Life — English layer. Arabic stays the source; when the visitor picks English, visible Arabic text is swapped from i18n/en.json.
    Text that isn't in the dictionary stays Arabic (and is listed in window.__i18nMiss for the next round of translation). */
 (function () {
-  var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "6", M3D = "dramgadlife.github.io/3d/";
+  var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "7", M3D = "dramgadlife.github.io/3d/";
   var framed = false; try { framed = window.top !== window; } catch (e) { framed = true; }
   var onBlog = !framed && /blogspot\.com$/.test(location.hostname);
   var q = null; try { q = new URLSearchParams(location.search).get("lang"); } catch (e) {}
