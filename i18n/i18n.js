@@ -38,7 +38,7 @@
     if (el.querySelectorAll) list = list.concat([].slice.call(el.querySelectorAll("iframe,a")));
     list.forEach(function (n) { var at = n.tagName === "A" ? "href" : "src", v = n.getAttribute(at), u = addLang(v); if (u) n.setAttribute(at, u); });
   };
-  var PREV3D = false; try { PREV3D = localStorage.getItem("al3dPreview") === "1"; } catch (e) {}
+  var PREV3D = false; try { PREV3D = localStorage.getItem("al3dPreview") !== "0"; } catch (e) {}
   if (onBlog && PREV3D) new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === "attributes") fix3d(m.target); else for (var j = 0; j < m.addedNodes.length; j++) fix3d(m.addedNodes[j]); }); })
     .observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src", "href"]});
   root.classList.add("al-en"); root.setAttribute("lang", "en"); if (onBlog) root.setAttribute("dir", "ltr");
