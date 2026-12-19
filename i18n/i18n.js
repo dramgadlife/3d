@@ -1,11 +1,16 @@
 /* Amgad Life — English layer. Arabic stays the source; when the visitor picks English, visible Arabic text is swapped from i18n/en.json.
    Text that isn't in the dictionary stays Arabic (and is listed in window.__i18nMiss for the next round of translation). */
 (function () {
-  var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "1";
+  var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "2", M3D = "dramgadlife.github.io/3d/";
+  var framed = false; try { framed = window.top !== window; } catch (e) { framed = true; }
   var q = null; try { q = new URLSearchParams(location.search).get("lang"); } catch (e) {}
-  try { if (q === "en" || q === "ar") localStorage.setItem(KEY, q); } catch (e) {}
-  var lang = "ar"; try { lang = localStorage.getItem(KEY) || "ar"; } catch (e) {}
-  if (lang !== "en") lang = "ar";
+  var lang = "ar";
+  if (framed) lang = q === "en" ? "en" : "ar";
+  else {
+    try { if (q === "en" || q === "ar") localStorage.setItem(KEY, q); } catch (e) {}
+    try { lang = localStorage.getItem(KEY) || "ar"; } catch (e) {}
+    if (lang !== "en") lang = "ar";
+  }
   window.AL_LANG = lang;
   var root = document.documentElement;
 
@@ -21,11 +26,22 @@
   var st = document.createElement("style");
   st.textContent = ".nlang{background:none;border:1px solid rgba(226,194,122,.55);color:#e2c27a;border-radius:999px;padding:5px 12px;font:600 13px/1 system-ui,sans-serif;cursor:pointer;margin-inline:6px;vertical-align:middle}.nlang:hover{background:rgba(226,194,122,.12)}html.al-en .vob{display:none!important}";
   (document.head || root).appendChild(st);
-  var tries = 0; (function t() { if (!toggle() && ++tries < 60) setTimeout(t, 250); })();
+  if (!framed) { var tries = 0; (function t() { if (!toggle() && ++tries < 60) setTimeout(t, 250); })(); }
   if (lang !== "en") return;
 
-  root.classList.add("al-en"); root.setAttribute("lang", "en"); root.setAttribute("dir", "ltr");
-  var hide = document.createElement("style"); hide.textContent = "html.al-en body{opacity:0}"; (document.head || root).appendChild(hide);
+  // the 3D viewer pages on GitHub Pages get lang=en too, so their text switches as well
+  var addLang = function (u) { if (!u || u.indexOf(M3D) < 0 || /[?&]lang=/.test(u)) return null; return u.replace(/(#.*)?$/, function (h) { return (u.split("#")[0].indexOf("?") < 0 ? "?" : "&") + "lang=en" + (h || ""); }); };
+  var fix3d = function (el) {
+    if (!el || el.nodeType !== 1) return;
+    var list = el.matches && el.matches("iframe,a") ? [el] : [];
+    if (el.querySelectorAll) list = list.concat([].slice.call(el.querySelectorAll("iframe,a")));
+    list.forEach(function (n) { var at = n.tagName === "A" ? "href" : "src", v = n.getAttribute(at), u = addLang(v); if (u) n.setAttribute(at, u); });
+  };
+  var PREV3D = false; try { PREV3D = localStorage.getItem("al3dPreview") === "1"; } catch (e) {}
+  if (!framed && PREV3D) new MutationObserver(function (ms) { ms.forEach(function (m) { if (m.type === "attributes") fix3d(m.target); else for (var j = 0; j < m.addedNodes.length; j++) fix3d(m.addedNodes[j]); }); })
+    .observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ["src", "href"]});
+  root.classList.add("al-en"); root.setAttribute("lang", "en"); if (!framed) root.setAttribute("dir", "ltr");
+  var hide = document.createElement("style"); hide.textContent = framed ? "" : "html.al-en body{opacity:0}"; (document.head || root).appendChild(hide);
   var show = function () { if (hide.parentNode) hide.parentNode.removeChild(hide); };
   setTimeout(show, 3000);
 
@@ -67,6 +83,7 @@
   function build(d) {
     var T = d._t || {}; Object.keys(T).forEach(function (k) { var names = []; var src = k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{(\w+)\}/g, function (_, n) { names.push(n); return "(.+?)"; }); try { TP.push({re: new RegExp("^" + src + "$"), out: T[k], names: names}); } catch (e) {} });
     TP.sort(function (a, b) { return b.re.source.length - a.re.source.length; });
+    window.AL_TR = function (x) { return D ? tr(x) : x; };
     D = d; var ks = Object.keys(d).filter(function (k) { return k.length >= 4 && k.charAt(0) !== "_"; }).sort(function (a, b) { return b.length - a.length; });
     var esc = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); };
     try { RX = new RegExp("(?<=^|[\\s\\p{P}\\p{S}\\d])(?:" + ks.map(esc).join("|") + ")(?=$|[\\s\\p{P}\\p{S}\\d])", "gu"); } catch (e) { RX = null; }
