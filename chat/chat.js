@@ -8,6 +8,8 @@
   var V = "1";
   var MAX_VOICE_SEC = 180, IMG_MAX = 1600, IMG_Q = 0.8, POLL_FAST = 5000, POLL_SLOW = 20000, FAST_FOR = 120000;
   var OUTK = "alChatOut"; // text messages waiting to be sent (phone offline or server off)
+  var EN = window.AL_LANG === "en", LOC = EN ? "en-GB" : "ar-EG";
+  function T(ar, en) { return EN ? en : ar; } // the chat is skipped by the English layer (patients' own words stay as written), so it carries its own English
 
   var css = "" +
     "#alc{display:flex;flex-direction:column;gap:0;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:18px;overflow:hidden;min-height:min(78vh,720px)}" +
@@ -35,11 +37,12 @@
     ".alc-full{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.92);display:grid;place-items:center;padding:12px;cursor:zoom-out}.alc-full img{max-width:100%;max-height:100%;border-radius:8px}" +
     "#navChat{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#F2EFE8;flex:none;text-decoration:none}" +
     "#navChat[hidden]{display:none}#navChat svg{width:20px;height:20px}#navChat i{position:absolute;top:-4px;inset-inline-end:-4px;min-width:18px;height:18px;border-radius:9px;background:#c93a2e;color:#fff;font:700 11px/18px Alexandria,sans-serif;font-style:normal;text-align:center;padding:0 4px}#navChat i[hidden]{display:none}" +
-    "@media(max-width:600px){#navChat{width:36px;height:36px;border-radius:10px}#alc .cl{max-height:none}#alc{min-height:calc(100svh - 150px)}}";
+    "#book .wrap{grid-template-columns:minmax(0,1fr)!important}" +
+    "@media(max-width:600px){#navChat{width:36px;height:36px;border-radius:10px}#alc{min-height:0}#alc .cl{max-height:none;height:calc(100svh - 260px);min-height:220px}#alc .cnote{font-size:11.5px}}";
   var st = document.createElement("style"); st.id = "alChatCss"; st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
   var I = {
-    send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8z" transform="scale(-1 1) translate(-24 0)"/></svg>',
+    send: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10.2 15 12 3.4 13.8z" transform="scale(-1 1) translate(-24 0)"/></svg>'.replace(' transform="scale(-1 1) translate(-24 0)"', EN ? "" : ' transform="scale(-1 1) translate(-24 0)"'),
     img: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 8"/></svg>',
     mic: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
     stop: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg>',
@@ -53,10 +56,10 @@
   function sess(ctx) { try { return ctx.getSess(); } catch (e) { return null; } }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]; }); }
   function uid() { return "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
-  function hhmm(at) { try { return new Date(at).toLocaleTimeString("ar-EG", {hour: "numeric", minute: "2-digit"}); } catch (e) { return ""; } }
+  function hhmm(at) { try { return new Date(at).toLocaleTimeString(LOC, {hour: "numeric", minute: "2-digit"}); } catch (e) { return ""; } }
   function dayOf(at) { try { var d = new Date(at), t = new Date(); var y = new Date(t); y.setDate(t.getDate() - 1);
-    if (d.toDateString() === t.toDateString()) return "النهارده"; if (d.toDateString() === y.toDateString()) return "امبارح";
-    return d.toLocaleDateString("ar-EG", {day: "numeric", month: "long"}); } catch (e) { return ""; } }
+    if (d.toDateString() === t.toDateString()) return T("النهارده", "Today"); if (d.toDateString() === y.toDateString()) return T("امبارح", "Yesterday");
+    return d.toLocaleDateString(LOC, {day: "numeric", month: "long"}); } catch (e) { return ""; } }
   function outbox() { try { var l = JSON.parse(localStorage.getItem(OUTK)); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
   function setOutbox(l) { try { l.length ? localStorage.setItem(OUTK, JSON.stringify(l)) : localStorage.removeItem(OUTK); } catch (e) {} }
 
@@ -91,11 +94,11 @@
     var mine = m.from === "patient", d = document.createElement("div");
     d.className = "cm" + (mine ? " me" : "") + (m.state === "fail" ? " fail" : ""); d.dataset.id = m.id || m.cid;
     var body = "";
-    if (m.kind === "image") body = m.localUrl ? '<img alt="صورة" src="' + m.localUrl + '">' : '<img alt="صورة" data-mid="' + esc(m.media && m.media.id) + '">';
+    if (m.kind === "image") body = m.localUrl ? '<img alt="' + T("صورة", "Photo") + '" src="' + m.localUrl + '">' : '<img alt="' + T("صورة", "Photo") + '" data-mid="' + esc(m.media && m.media.id) + '">';
     else if (m.kind === "voice") body = m.localUrl ? '<audio controls preload="metadata" src="' + m.localUrl + '"></audio>' : '<audio controls preload="none" data-mid="' + esc(m.media && m.media.id) + '"></audio>';
     if (m.text) body += (body ? "<div>" : "") + esc(m.text) + (body ? "</div>" : "");
-    var tail = m.state === "fail" ? 'ما اتبعتتش<button type="button" class="rt" data-retry="' + esc(m.cid) + '">حاول تاني</button>'
-      : m.state === "send" ? "بيتبعت…" : m.state === "wait" ? "هتتبعت أول ما النت يرجع" : hhmm(m.at) + (mine && m.read ? " · اتقرت" : "");
+    var tail = m.state === "fail" ? T("ما اتبعتتش", "Not sent") + '<button type="button" class="rt" data-retry="' + esc(m.cid) + '">' + T("حاول تاني", "Try again") + '</button>'
+      : m.state === "send" ? T("بيتبعت…", "Sending…") : m.state === "wait" ? T("هتتبعت أول ما النت يرجع", "Will send when you're back online") : hhmm(m.at) + (mine && m.read ? T(" · اتقرت", " · Read") : "");
     d.innerHTML = body + "<small>" + tail + "</small>";
     return d;
   }
@@ -103,20 +106,20 @@
     [].forEach.call(root.querySelectorAll("[data-mid]"), function (n) {
       var id = n.getAttribute("data-mid"); n.removeAttribute("data-mid"); if (!id) return;
       if (n.tagName === "AUDIO") { n.addEventListener("play", function f() { n.removeEventListener("play", f); if (n.src) return; n.pause();
-          media(C.ctx, id).then(function (u) { n.src = u; n.play().catch(function () {}); }).catch(function () { n.insertAdjacentHTML("afterend", "<span>الفويس مش متاح دلوقتي</span>"); }); });
+          media(C.ctx, id).then(function (u) { n.src = u; n.play().catch(function () {}); }).catch(function () { n.insertAdjacentHTML("afterend", "<span>" + T("الفويس مش متاح دلوقتي", "Voice note not available right now") + "</span>"); }); });
         media(C.ctx, id).then(function (u) { if (!n.src) n.src = u; }).catch(function () {}); return; }
-      media(C.ctx, id).then(function (u) { n.src = u; }).catch(function () { n.alt = "الصورة مش متاحة دلوقتي"; });
+      media(C.ctx, id).then(function (u) { n.src = u; }).catch(function () { n.alt = T("الصورة مش متاحة دلوقتي", "Photo not available right now"); });
     });
   }
   function paint() {
     if (!C) return;
     var L = C.list, atEnd = L.scrollHeight - L.scrollTop - L.clientHeight < 80;
     var all = C.msgs.concat(C.pending);
-    if (!all.length) { L.innerHTML = '<p class="cempty">اكتب لد. أمجد هنا، أو ابعت صورة أو فويس. محدش بيشوف الشات ده غيرك إنت ود. أمجد.</p>'; return; }
+    if (!all.length) { L.innerHTML = '<p class="cempty">' + T("اكتب لد. أمجد هنا، أو ابعت صورة أو فويس. محدش بيشوف الشات ده غيرك إنت ود. أمجد.", "Write to Dr. Amgad here, or send a photo or a voice note. Only you and Dr. Amgad can see this chat.") + '</p>'; return; }
     L.innerHTML = ""; var last = "";
     all.forEach(function (m) { var dd = dayOf(m.at || Date.now()); if (dd !== last) { last = dd; var s = document.createElement("div"); s.className = "cday"; s.textContent = dd; L.appendChild(s); } L.appendChild(bubble(m)); });
     loadMedia(L);
-    if (atEnd || C.stick) { L.scrollTop = L.scrollHeight; C.stick = false; }
+    if (atEnd || C.stick) { C.follow = true; L.scrollTop = L.scrollHeight; C.stick = false; }
   }
   function err(t) { if (C) C.el.querySelector(".cerr").textContent = t || ""; }
 
@@ -136,8 +139,8 @@
       if (lastDoc && lastDoc !== C.readSent && !document.hidden) { C.readSent = lastDoc; C.ctx.api("/v1/chat/read", {method: "POST", body: {upTo: lastDoc}, keepSession: true}).catch(function () {}); badge(0); }
       err("");
     } catch (e) {
-      if (e && e.status === 401) return;
-      err(e && e.status === 0 ? "مش قادرين نوصل للسيرفر دلوقتي. رسايلك هتتبعت أول ما يرجع." : "حصلت مشكلة في تحميل الرسايل، بنحاول تاني.");
+      if (e && e.status === 401) { err(T("لازم تدخل حسابك تاني.", "Please sign in again.")); setTimeout(function () { location.hash = "#login"; }, 1500); return; }
+      err(e && e.status === 0 ? T("مش قادرين نوصل للسيرفر دلوقتي. رسايلك هتتبعت أول ما يرجع.", "We can't reach the server right now. Your messages will go as soon as it's back.") : T("حصلت مشكلة في تحميل الرسايل، بنحاول تاني.", "Messages didn't load. Trying again."));
       if (first) paint();
     } finally { if (C) C.busy = false; }
   }
@@ -157,7 +160,7 @@
       C.pending = C.pending.filter(function (x) { return x.cid !== p.cid; });
       if (r && r.message && !C.msgs.some(function (m) { return m.id === r.message.id; })) { C.msgs.push(r.message); C.lastId = r.message.id; }
       C.active = Date.now(); paint(); schedule();
-    } catch (e) { p.state = "wait"; p.at = p.at; paint(); err("الرسالة محفوظة على موبايلك وهتتبعت أول ما السيرفر يرجع."); }
+    } catch (e) { p.state = "wait"; p.at = p.at; paint(); err(T("الرسالة محفوظة على موبايلك وهتتبعت أول ما السيرفر يرجع.", "Your message is saved on this phone and will go as soon as the server is back.")); }
   }
   async function flush() {
     if (!C || C.flushing) return; var ob = outbox(); if (!ob.length) return; C.flushing = true;
@@ -183,23 +186,23 @@
       C.active = Date.now(); paint(); schedule(); err("");
     } catch (e) {
       p.state = "fail"; paint();
-      err(e && e.status === 413 ? (p.kind === "voice" ? "الفويس طويل، الحد 3 دقايق." : "الصورة كبيرة، جرّب صورة تانية.") : "ما اتبعتتش. اتأكد من النت ودوس «حاول تاني». لو قفلت الصفحة لازم تبعتها من الأول.");
+      err(e && e.status === 413 ? (p.kind === "voice" ? T("الفويس طويل، الحد 3 دقايق.", "The voice note is too long. The limit is 3 minutes.") : T("الصورة كبيرة، جرّب صورة تانية.", "The photo is too big. Try another one.")) : T("ما اتبعتتش. اتأكد من النت ودوس «حاول تاني». لو قفلت الصفحة لازم تبعتها من الأول.", "Not sent. Check your connection and tap Try again. If you close the page you'll need to send it again."));
     }
   }
 
   // voice: tap the mic to start, tap again to send, or cancel
   function recMime() { var l = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"]; for (var i = 0; i < l.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(l[i])) return l[i]; return ""; }
   async function recStart() {
-    if (!window.MediaRecorder || !navigator.mediaDevices) { err("الموبايل ده مش بيسجّل فويس من المتصفح. ابعت رسالة مكتوبة."); return; }
+    if (!window.MediaRecorder || !navigator.mediaDevices) { err(T("الموبايل ده مش بيسجّل فويس من المتصفح. ابعت رسالة مكتوبة.", "This browser can't record voice notes. Please type your message.")); return; }
     var stream; try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
-    catch (e) { err("محتاجين إذن الميكروفون عشان تسجّل فويس. افتح إعدادات المتصفح واسمح للموقع بالميكروفون."); return; }
+    catch (e) { err(T("محتاجين إذن الميكروفون عشان تسجّل فويس. افتح إعدادات المتصفح واسمح للموقع بالميكروفون.", "Voice notes need the microphone. Allow it for this site in your browser settings.")); return; }
     var mt = recMime(), rec = new MediaRecorder(stream, mt ? {mimeType: mt, audioBitsPerSecond: 32000} : undefined), chunks = [], t0 = Date.now();
     C.rec = {rec: rec, stream: stream, cancel: false, t0: t0};
     rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
     rec.onstop = function () {
       stream.getTracks().forEach(function (t) { t.stop(); });
       var r = C && C.rec; if (C) C.rec = null; recUi(false); if (!r || r.cancel) return;
-      var dur = (Date.now() - t0) / 1000; if (dur < 1) { err("الفويس قصير قوي."); return; }
+      var dur = (Date.now() - t0) / 1000; if (dur < 1) { err(T("الفويس قصير قوي.", "That voice note is too short.")); return; }
       var blob = new Blob(chunks, {type: (rec.mimeType || mt || "audio/webm").split(";")[0]});
       sendMedia("voice", blob, {dur: dur});
     };
@@ -212,9 +215,9 @@
   function recUi(on) {
     if (!C) return; var f = C.el.querySelector(".cf"), ta = f.querySelector("textarea"), mic = f.querySelector("[data-mic]"), pic = f.querySelector("[data-pic]"), go = f.querySelector("[data-go]");
     var box = f.querySelector(".crec");
-    if (on) { ta.hidden = true; pic.hidden = true; go.hidden = true; mic.classList.add("rec"); mic.innerHTML = I.stop; mic.setAttribute("aria-label", "ابعت الفويس");
-      if (!box) { box = document.createElement("div"); box.className = "crec"; box.innerHTML = '<button type="button" data-cancel>إلغاء</button><span>بيسجّل</span><b>0:00</b>'; f.insertBefore(box, mic); box.querySelector("[data-cancel]").onclick = function () { recStop(true); }; } }
-    else { if (box) box.remove(); ta.hidden = false; pic.hidden = false; go.hidden = false; mic.classList.remove("rec"); mic.innerHTML = I.mic; mic.setAttribute("aria-label", "سجّل فويس"); }
+    if (on) { ta.hidden = true; pic.hidden = true; go.hidden = true; mic.classList.add("rec"); mic.innerHTML = I.stop; mic.setAttribute("aria-label", T("ابعت الفويس", "Send voice note"));
+      if (!box) { box = document.createElement("div"); box.className = "crec"; box.innerHTML = '<button type="button" data-cancel>' + T("إلغاء", "Cancel") + '</button><span>' + T("بيسجّل", "Recording") + '</span><b>0:00</b>'; f.insertBefore(box, mic); box.querySelector("[data-cancel]").onclick = function () { recStop(true); }; } }
+    else { if (box) box.remove(); ta.hidden = false; pic.hidden = false; go.hidden = false; mic.classList.remove("rec"); mic.innerHTML = I.mic; mic.setAttribute("aria-label", T("سجّل فويس", "Record a voice note")); }
   }
 
   function prefill() {
@@ -228,35 +231,37 @@
     unmount();
     var draft = prefill();
     if (!(ctx.feat && ctx.feat().chat)) {
-      el.innerHTML = '<div class="tbox"><h2>الشات مع د. أمجد</h2><p>الشات هيفتح قريباً. لو عندك علامة خطر (تنميل، ضعف مفاجئ، ألم شديد بيزيد، أو ورم وسخونية) روح أقرب طوارئ.</p></div>';
+      el.innerHTML = '<div class="tbox" data-i18n-skip><h2>' + T("الشات مع د. أمجد", "Chat with Dr. Amgad") + '</h2><p>' + T("الشات هيفتح قريباً. لو عندك علامة خطر (تنميل، ضعف مفاجئ، ألم شديد بيزيد، أو ورم وسخونية) روح أقرب طوارئ.", "The chat opens soon. If you have a warning sign (numbness, sudden weakness, severe pain that keeps getting worse, or swelling with fever), go to the nearest emergency room.") + '</p></div>';
       return;
     }
-    el.innerHTML = '<div id="alc" role="region" aria-label="الشات مع د. أمجد">' +
-      '<div class="ch"><img alt="" src="https://dramgadlife.github.io/3d/entry/dr-amgad.webp" onerror="this.style.visibility=\'hidden\'"><div><b>د. أمجد</b><small>بيرد في أقرب وقت. الرسايل دي بينك وبينه بس.</small></div></div>' +
+    el.innerHTML = '<div id="alc" role="region" data-i18n-skip aria-label="' + T("الشات مع د. أمجد", "Chat with Dr. Amgad") + '">' +
+      '<div class="ch"><img alt="" src="https://dramgadlife.github.io/3d/entry/dr-amgad.webp" onerror="this.style.visibility=\'hidden\'"><div><b>' + T("د. أمجد", "Dr. Amgad") + '</b><small>' + T("بيرد في أقرب وقت. الرسايل دي بينك وبينه بس.", "Replies as soon as he can. These messages are between you and him only.") + '</small></div></div>' +
       '<div class="cl" aria-live="polite" data-i18n-skip></div>' +
       '<div class="cerr" role="status"></div>' +
-      '<form class="cf" novalidate><button type="button" class="cb" data-pic aria-label="ابعت صورة">' + I.img + '</button>' +
-      '<textarea rows="1" maxlength="2000" placeholder="اكتب رسالتك…" aria-label="رسالتك"></textarea>' +
-      '<button type="button" class="cb" data-mic aria-label="سجّل فويس">' + I.mic + '</button>' +
-      '<button type="submit" class="cb go" data-go aria-label="ابعت">' + I.send + '</button>' +
+      '<form class="cf" novalidate><button type="button" class="cb" data-pic aria-label="' + T("ابعت صورة", "Send a photo") + '">' + I.img + '</button>' +
+      '<textarea rows="1" maxlength="2000" placeholder="' + T("اكتب رسالتك…", "Type your message…") + '" aria-label="' + T("رسالتك", "Your message") + '"></textarea>' +
+      '<button type="button" class="cb" data-mic aria-label="' + T("سجّل فويس", "Record a voice note") + '">' + I.mic + '</button>' +
+      '<button type="submit" class="cb go" data-go aria-label="' + T("ابعت", "Send") + '">' + I.send + '</button>' +
       '<input type="file" accept="image/*" hidden></form>' +
-      '<p class="cnote">لو عندك علامة خطر (تنميل، ضعف مفاجئ، ألم شديد بيزيد، أو ورم وسخونية) متستناش الرد وروح أقرب طوارئ.</p></div>';
+      '<p class="cnote">' + T("لو عندك علامة خطر (تنميل، ضعف مفاجئ، ألم شديد بيزيد، أو ورم وسخونية) متستناش الرد وروح أقرب طوارئ.", "If you have a warning sign (numbness, sudden weakness, severe pain that keeps getting worse, or swelling with fever), don't wait for a reply: go to the nearest emergency room.") + '</p></div>';
     C = {el: el, ctx: ctx, list: el.querySelector(".cl"), msgs: [], pending: [], lastId: "", active: Date.now(), stick: true};
     outbox().forEach(function (x) { C.pending.push({cid: x.cid, from: "patient", kind: "text", text: x.text, at: x.at, state: "wait"}); });
     var f = el.querySelector(".cf"), ta = f.querySelector("textarea"), file = f.querySelector("input[type=file]");
     if (draft) ta.value = draft;
-    var grow = function () { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; }; ta.addEventListener("input", grow); grow();
+    var grow = function () { ta.style.height = "auto"; ta.style.height = Math.min(140, ta.scrollHeight) + "px"; ta.style.overflowY = ta.scrollHeight > 140 ? "auto" : "hidden"; }; ta.addEventListener("input", grow); grow();
     f.addEventListener("submit", function (e) { e.preventDefault(); var t = ta.value.trim(); if (!t) return; ta.value = ""; grow(); sendText(t); });
     ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && matchMedia("(pointer:fine)").matches) { e.preventDefault(); f.requestSubmit ? f.requestSubmit() : f.dispatchEvent(new Event("submit")); } });
     f.querySelector("[data-pic]").onclick = function () { file.click(); };
     file.onchange = async function () { var fl = file.files && file.files[0]; file.value = ""; if (!fl) return;
-      if (!/^image\//.test(fl.type)) { err("ابعت صورة بس."); return; }
-      try { var s = await shrink(fl); sendMedia("image", s.blob, {w: s.w, h: s.h}); } catch (e) { err("مش قادرين نفتح الصورة دي، جرّب صورة تانية."); } };
+      if (!/^image\//.test(fl.type)) { err(T("ابعت صورة بس.", "Please send a photo.")); return; }
+      try { var s = await shrink(fl); sendMedia("image", s.blob, {w: s.w, h: s.h}); } catch (e) { err(T("مش قادرين نفتح الصورة دي، جرّب صورة تانية.", "We couldn't open that photo. Try another one.")); } };
     f.querySelector("[data-mic]").onclick = function () { if (C.rec) recStop(false); else recStart(); };
     C.list.addEventListener("click", function (e) {
       var r = e.target.closest("[data-retry]"); if (r) { var p = C.pending.filter(function (x) { return x.cid === r.getAttribute("data-retry"); })[0]; if (p && p.blob) retryMedia(p); else if (p) sendText(p.text, p.cid); return; }
       var im = e.target.closest(".cm img"); if (im && im.src) { var o = document.createElement("div"); o.className = "alc-full"; o.innerHTML = '<img alt="">'; o.firstChild.src = im.src; o.onclick = function () { o.remove(); }; document.body.appendChild(o); }
     });
+    C.list.addEventListener("scroll", function () { C.follow = C.list.scrollHeight - C.list.scrollTop - C.list.clientHeight < 80; }, {passive: true});
+    C.list.addEventListener("load", function () { if (C && C.follow) C.list.scrollTop = C.list.scrollHeight; }, true);
     C.vis = function () { if (!document.hidden && C) { pull(false).then(flush); } }; document.addEventListener("visibilitychange", C.vis);
     paint(); pull(true).then(flush); schedule();
     setTimeout(function () { if (C && matchMedia("(pointer:fine)").matches) ta.focus(); }, 50);
@@ -269,7 +274,7 @@
   function navChat(ctx) {
     NC.ctx = ctx || NC.ctx; ctx = NC.ctx; if (!ctx) return;
     var on = !!(sess(ctx) && ctx.feat && ctx.feat().chat), b = document.getElementById("navChat");
-    if (!b && on) { var me = document.getElementById("navMe"); if (!me) return; b = document.createElement("a"); b.id = "navChat"; b.href = "#chat"; b.setAttribute("aria-label", "الشات مع د. أمجد"); b.innerHTML = I.chat + '<i hidden></i>'; me.parentNode.insertBefore(b, me); }
+    if (!b && on) { var me = document.getElementById("navMe"); if (!me) return; b = document.createElement("a"); b.id = "navChat"; b.href = "#chat"; b.setAttribute("aria-label", T("الشات مع د. أمجد", "Chat with Dr. Amgad")); b.innerHTML = I.chat + '<i hidden></i>'; me.parentNode.insertBefore(b, me); }
     if (b) b.hidden = !on; if (!on) return;
     if (location.hash.indexOf("#chat") === 0) { badge(0); return; }
     if (Date.now() - NC.t < 55000) return; NC.t = Date.now();
