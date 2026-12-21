@@ -18,11 +18,13 @@
     other: ["افتح قايمة المتصفح (⋮)", "اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»"],
     done: "التطبيق متثبّت على الجهاز ده ✓", ok: "تمام"
   };
-  var standalone = function () { try { return matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch (e) { return false; } };
+  var INST = "alPwaInst";
+  try { if (/[?&]source=app\b/.test(location.search)) localStorage.setItem(INST, "1"); } catch (e) {}
+  var standalone = function () { try { return ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].some(function (m) { return matchMedia("(display-mode: " + m + ")").matches; }) || navigator.standalone === true || document.referrer.indexOf("android-app://") === 0 || localStorage.getItem(INST) === "1"; } catch (e) { return false; } };
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var hidden = function () { try { var t = +localStorage.getItem(HIDE) || 0; return Date.now() - t < 7 * 864e5; } catch (e) { return false; } };
   addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); dp = e; });
-  addEventListener("appinstalled", function () { dp = null; sync(); });
+  addEventListener("appinstalled", function () { dp = null; try { localStorage.setItem(INST, "1"); } catch (e) {} sync(); });
 
   var G = "linear-gradient(135deg,#f6e0a0 0%,#e2c27a 45%,#b8913f 100%)";
   var st = document.createElement("style");
@@ -44,7 +46,7 @@
     "@media (min-width:900px){.alpwa-bar{left:20px;right:auto;bottom:20px;width:380px;margin:0}}" +
     /* account card + footer row */
     "button.card[data-pwa].alpwa-card{display:flex!important;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer;border-color:rgba(226,194,122,.4)!important;background:linear-gradient(180deg,rgba(226,194,122,.08),rgba(226,194,122,.02))!important}" +
-    ".alpwa-card .alpwa-go{pointer-events:none}" +
+    ".alpwa-card .alpwa-go{pointer-events:none}[data-pwa][hidden],.alpwa-f[hidden],.alpwa-bar[hidden]{display:none!important}" +
     ".alpwa-f{display:flex;justify-content:center;margin:18px 0 8px}" +
     ".alpwa-fb{display:inline-flex;align-items:center;gap:10px;height:46px;padding:0 18px 0 8px;border-radius:14px;border:1px solid rgba(226,194,122,.5);background:rgba(226,194,122,.07);color:#e2c27a;font-weight:700;font-size:15px;cursor:pointer}" +
     ".alpwa-fb img{width:32px;height:32px;border-radius:9px}" +
@@ -74,7 +76,7 @@
   }
   function go() {
     if (standalone()) return sheet(T.done);
-    if (dp) { var d = dp; dp = null; d.prompt(); d.userChoice && d.userChoice.then(function (c) { if (c && c.outcome === "accepted") { hideBar(); } }).catch(function () {}); return; }
+    if (dp) { var d = dp; dp = null; d.prompt(); d.userChoice && d.userChoice.then(function (c) { if (c && c.outcome === "accepted") { try { localStorage.setItem(INST, "1"); } catch (e) {} sync(); hideBar(); } }).catch(function () {}); return; }
     sheet(ios ? T.ios : T.other);
   }
   document.addEventListener("click", function (e) {
@@ -103,6 +105,7 @@
   }
   function place() {
     if (standalone() || hidden()) return hideBar();
+    var sp = document.getElementById("alsplash"); if (sp && !sp.classList.contains("out") && getComputedStyle(sp).display !== "none") { if (bar) bar.classList.remove("on"); pad(false); return; }
     var y = scrollY || document.documentElement.scrollTop || 0, on = bar && bar.classList.contains("on");
     var show = wide() || y > innerHeight * 0.75 || (on ? !(y < innerHeight * 0.3 && blocked()) : !blocked());
     if (show) { makeBar(); if (bar) requestAnimationFrame(function () { bar && bar.classList.add("on"); }); }
@@ -136,6 +139,6 @@
     if (on) hideBar();
   }
   var pend = false;
-  function boot() { sync(); setTimeout(place, 2500); new MutationObserver(function () { if (!pend) { pend = true; requestAnimationFrame(function () { pend = false; sync(); }); } }).observe(document.body, {childList: true, subtree: true}); }
+  function boot() { sync(); var tries = 0; setTimeout(function loop() { place(); if (++tries < 14) setTimeout(loop, 1500); }, 1500); new MutationObserver(function () { if (!pend) { pend = true; requestAnimationFrame(function () { pend = false; sync(); }); } }).observe(document.body, {childList: true, subtree: true}); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
