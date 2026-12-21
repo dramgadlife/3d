@@ -1,7 +1,7 @@
 /* Amgad Life — English layer. Arabic stays the source; when the visitor picks English, visible Arabic text is swapped from i18n/en.json.
    Text that isn't in the dictionary stays Arabic (and is listed in window.__i18nMiss for the next round of translation). */
 (function () {
-  var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "7", M3D = "dramgadlife.github.io/3d/";
+  var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "8", M3D = "dramgadlife.github.io/3d/";
   var framed = false; try { framed = window.top !== window; } catch (e) { framed = true; }
   var onBlog = !framed && /blogspot\.com$/.test(location.hostname);
   var q = null; try { q = new URLSearchParams(location.search).get("lang"); } catch (e) {}
@@ -17,15 +17,15 @@
 
   function toggle() {
     var me = document.getElementById("navMe"); if (!me || document.getElementById("navLang")) return !!me;
-    var b = document.createElement("button"); b.type = "button"; b.id = "navLang"; b.className = "nlang";
-    b.textContent = lang === "en" ? "عربي" : "English"; b.setAttribute("lang", lang === "en" ? "ar" : "en");
+    var b = document.createElement("button"); b.type = "button"; b.id = "navLang"; b.className = "btn ghost nlang"; b.setAttribute("data-i18n-skip", "");
+    var lf = document.createElement("span"); lf.className = "lf"; lf.textContent = lang === "en" ? "عربي" : "English"; var ls = document.createElement("span"); ls.className = "ls"; ls.textContent = lang === "en" ? "عربي" : "EN"; b.appendChild(lf); b.appendChild(ls); b.setAttribute("lang", lang === "en" ? "ar" : "en");
     b.setAttribute("aria-label", lang === "en" ? "اقرا الموقع بالعربي" : "Read the site in English");
     b.addEventListener("click", function () { try { localStorage.setItem(KEY, lang === "en" ? "ar" : "en"); } catch (e) {} location.reload(); });
-    me.parentNode.insertBefore(b, me);
+    me.parentNode.insertBefore(b, me.nextSibling);
     return true;
   }
   var st = document.createElement("style");
-  st.textContent = ".nlang{background:none;border:1px solid rgba(226,194,122,.55);color:#e2c27a;border-radius:999px;padding:5px 12px;font:600 13px/1 system-ui,sans-serif;cursor:pointer;margin-inline:6px;vertical-align:middle}.nlang:hover{background:rgba(226,194,122,.12)}html.al-en .vob{display:none!important}";
+  st.textContent = ".nlang{flex:0 0 auto;white-space:nowrap;cursor:pointer;margin:0}.nlang .ls{display:none}@media (max-width:600px){.nlang{min-width:36px;padding-left:8px!important;padding-right:8px!important}.nlang .lf{display:none}.nlang .ls{display:inline}}html.al-en .vob{display:none!important}";
   (document.head || root).appendChild(st);
   if (onBlog) { var tries = 0; (function t() { if (!toggle() && ++tries < 60) setTimeout(t, 250); })(); }
   if (lang !== "en") return;
