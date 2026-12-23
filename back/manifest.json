@@ -10,5 +10,7 @@
  "lbBend/right": {"file":"lbBend-right.jpg","w":348,"h":780,"ar":"على قد ما ترتاح","en":"as far as is comfortable"},
  "lbBend/left": {"file":"lbBend-left.jpg","w":354,"h":780,"ar":"على قد ما ترتاح","en":"as far as is comfortable"},
  "legLen/knees": {"file":"legLen-knees.jpg","w":689,"h":780,"ar":"نام على ضهرك واتني ركبك، وقدميك جنب بعض","en":"Lie on your back, knees bent, feet side by side"},
- "phone/knees": {"file":"phone-knees.jpg","w":689,"h":780,"ar":"حد تاني يصوّرك من عند قدميك، على ارتفاع الركب، حوالي متر ونص","en":"Someone else takes the photo from your feet, at knee height, about 1.5 m away"}
+ "phone/knees": {"file":"phone-knees.jpg","w":689,"h":780,"ar":"حد تاني يصوّرك من عند قدميك، على ارتفاع الركب، حوالي متر ونص","en":"Someone else takes the photo from your feet, at knee height, about 1.5 m away"},
+ "lbWall/right": {"file":"lbWall-right.jpg","w":446,"h":780,"ar":"على قد ما ترتاح","en":"Only as far as is comfortable"},
+ "lbWall/left": {"file":"lbWall-left.jpg","w":446,"h":780,"ar":"على قد ما ترتاح","en":"Only as far as is comfortable"}
 }
