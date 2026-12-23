@@ -1,0 +1,14 @@
+{
+ "phone": {"file":"phone.jpg","w":998,"h":575,"ar":"الموبايل ثابت بالطول على ارتفاع الوسط، على بعد 3 متر","en":"Phone fixed upright at waist height, 3 m away"},
+ "lbPost/front": {"file":"lbPost-front.jpg","w":353,"h":780,"ar":"اقف وقفتك العادية ووشّك للكاميرا","en":"Stand naturally, facing the camera"},
+ "lbPost/back": {"file":"lbPost-back.jpg","w":346,"h":780,"ar":"اقف وقفتك العادية وضهرك للكاميرا","en":"Stand naturally, your back to the camera"},
+ "lbPost/right": {"file":"lbPost-right.jpg","w":346,"h":780,"ar":"اقف وقفتك العادية وجنبك اليمين للكاميرا","en":"Stand naturally, your right side to the camera"},
+ "lbPost/left": {"file":"lbPost-left.jpg","w":353,"h":780,"ar":"اقف وقفتك العادية وجنبك الشمال للكاميرا","en":"Stand naturally, your left side to the camera"},
+ "legLen/stand": {"file":"legLen-stand.jpg","w":688,"h":780,"ar":"اقف حافي وضهرك للكاميرا، زي وقفتك العادية","en":"Stand barefoot as you normally do, your back to the camera"},
+ "lbBend/front": {"file":"lbBend-front.jpg","w":353,"h":780,"ar":"على قد ما ترتاح","en":"as far as is comfortable"},
+ "lbBend/back": {"file":"lbBend-back.jpg","w":372,"h":780,"ar":"على قد ما ترتاح","en":"as far as is comfortable"},
+ "lbBend/right": {"file":"lbBend-right.jpg","w":348,"h":780,"ar":"على قد ما ترتاح","en":"as far as is comfortable"},
+ "lbBend/left": {"file":"lbBend-left.jpg","w":354,"h":780,"ar":"على قد ما ترتاح","en":"as far as is comfortable"},
+ "legLen/knees": {"file":"legLen-knees.jpg","w":689,"h":780,"ar":"نام على ضهرك واتني ركبك، وقدميك جنب بعض","en":"Lie on your back, knees bent, feet side by side"},
+ "phone/knees": {"file":"phone-knees.jpg","w":689,"h":780,"ar":"حد تاني يصوّرك من عند قدميك، على ارتفاع الركب، حوالي متر ونص","en":"Someone else takes the photo from your feet, at knee height, about 1.5 m away"}
+}
