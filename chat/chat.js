@@ -1,14 +1,16 @@
 /* Amgad Life — private chat between each patient and Dr. Amgad (replaces WhatsApp), plus a tiny visit counter.
+   The assessment's "what happened" question uses the same recorder, storage, player and upload (mountRecorder, sendVoice).
    The blog's own script calls ALChat.mount(el, ctx) for the #chat page; ctx gives the blog's api(), getSess(), base(), feat(), back(), uid().
    Messages, photos and voice notes live only on the doctor's server. Each patient sees only their own chat: the server takes the
    account from the sign-in, never from the page, and media is fetched with the sign-in too (no public links). */
 (function () {
   "use strict";
   if (window.ALChat) return;
-  var V = "3";
+  var V = "4";
   var PAGE = 200, TEXT_MAX = 2000, RETRY_MIN = 5000, LIMIT_MIN = 30000, LIMIT_MAX = 300000, MAX_VOICE_SEC = 180, IMG_MAX = 1600, IMG_Q = 0.8, POLL_FAST = 5000, POLL_SLOW = 20000, POLL_MAX = 40000, FAST_FOR = 120000;
   var MAX_PHOTOS = 6, ZOOM_MAX = 6, TA_MAX = 96;
   var OUTK = "alChatOut"; // text messages waiting to be sent (phone offline or server off), each with its account
+  var VOICEK = "alChatVoice", VOICE_KEEP = 20, UP_MAX = 120000; // media ids of the voice notes already uploaded, per account
   var EN = window.AL_LANG === "en", LOC = EN ? "en-GB" : "ar-EG";
   function T(ar, en) { return EN ? en : ar; } // the chat is skipped by the English layer (patients' own words stay as written), so it carries its own English
 
@@ -25,8 +27,8 @@
     "#alc .cm.fail small{font-size:var(--fs-body,.9375rem);color:#ffb4a8}#alc .cm .rt{background:none;border:0;color:#F0D58C;text-decoration:underline;font:600 var(--fs-btn,.9375rem) 'IBM Plex Sans Arabic',sans-serif;cursor:pointer;padding:0 6px;min-height:44px;margin-inline-start:8px}" +
     "#alc .cm a.lk{line-height:44px;padding:9px 0;overflow-wrap:anywhere;unicode-bidi:isolate;color:#F0D58C;text-decoration:underline}#alc .cm a.lk:focus-visible{outline:2px solid #F0D58C;outline-offset:2px}" +
     "#alc .cm img{display:block;max-width:100%;max-height:320px;border-radius:12px;cursor:zoom-in;background:#111}" +
-    "#alc .ap{display:flex;align-items:center;gap:8px;width:260px;max-width:100%;direction:ltr}#alc .ap input{flex:1 1 auto;min-width:0;height:44px;margin:0;accent-color:#D4AF5A}#alc .ap .at{font-size:var(--fs-cap,.75rem);color:var(--soft,#A8B0AA)}" +
-    "#alc .pp{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:linear-gradient(135deg,#F0D58C,#D4AF5A 55%,#B98F34);color:#1d1606;display:grid;place-items:center;cursor:pointer;padding:0}#alc .pp svg{width:20px;height:20px}" +
+    "#alc .ap,.alr .ap{display:flex;align-items:center;gap:8px;width:260px;max-width:100%;direction:ltr}#alc .ap input,.alr .ap input{flex:1 1 auto;min-width:0;height:44px;margin:0;accent-color:#D4AF5A}#alc .ap .at,.alr .ap .at{font-size:var(--fs-cap,.75rem);color:var(--soft,#A8B0AA)}" +
+    "#alc .pp,.alr .pp{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:linear-gradient(135deg,#F0D58C,#D4AF5A 55%,#B98F34);color:#1d1606;display:grid;place-items:center;cursor:pointer;padding:0}#alc .pp svg,.alr .pp svg{width:20px;height:20px}" +
     "#alc .cdown{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);min-height:44px;padding:0 16px;border-radius:999px;border:1px solid rgba(212,175,90,.5);background:#1b1f1c;color:#F0D58C;font:600 var(--fs-btn,.9375rem) 'IBM Plex Sans Arabic',sans-serif;cursor:pointer;white-space:nowrap}" +
     "#alc .csr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}" +
     "#alc .cstate{margin:auto;text-align:center;color:var(--soft,#A8B0AA)}" +
@@ -47,6 +49,8 @@
     ".alc-view{position:fixed;inset:0;z-index:2147483001;background:rgba(0,0,0,.94);display:flex;flex-direction:column;direction:ltr;touch-action:none}.alc-view .vs,.alc-view img{touch-action:none}.alc-view .vs{flex:1 1 auto;min-height:0;overflow:hidden;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;cursor:grab}" +
     ".alc-view img{max-width:100%;max-height:100%;transform-origin:50% 50%;user-select:none;-webkit-user-drag:none}.alc-view .vt{display:flex;justify-content:center;gap:10px;padding:10px 10px max(10px,env(safe-area-inset-bottom))}" +
     ".alc-view .vb{min-width:48px;height:48px;padding:0 14px;border-radius:999px;border:1px solid rgba(212,175,90,.5);background:#1b1f1c;color:#F0D58C;font:600 var(--fs-section,1.03125rem) Alexandria,sans-serif;cursor:pointer}" +
+    ".alr{margin:8px 0}.alr-b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:999px;border:1px solid rgba(212,175,90,.5);background:#1b1f1c;color:#F0D58C;font:600 var(--fs-btn,.9375rem) 'IBM Plex Sans Arabic',sans-serif;cursor:pointer}.alr-b svg{width:22px;height:22px;flex:none}" +
+    ".alr .ap .at{flex:none}.alr-b.rec{background:#c93a2e;color:#fff;border:0;animation:alcp 1.2s ease-in-out infinite}.alr-has{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.alr-line{margin:6px 0 0;color:#ffb4a8;line-height:1.5}.alr-line:empty{display:none}" +
     "#navChat{position:relative;display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#F2EFE8;flex:none;text-decoration:none}" +
     "#navChat[hidden]{display:none}#navChat svg{width:20px;height:20px}#navChat i{position:absolute;top:-4px;inset-inline-end:-4px;min-width:18px;height:18px;border-radius:9px;background:#c93a2e;color:#fff;font:700 var(--fs-cap,.75rem)/1.5 Alexandria,sans-serif;font-style:normal;text-align:center;padding:0 4px}#navChat i[hidden]{display:none}" +
     "#book .wrap{grid-template-columns:minmax(0,1fr)!important}" +
@@ -104,7 +108,7 @@
       if (C !== c || c.uid !== u) return;
       c.pending.concat(c.tray).forEach(function (p) { have[p.cid] = 1; });
       l.forEach(function (r) {
-        if (r.uid !== u || have[r.cid]) return;
+        if (r.uid !== u || have[r.cid] || (r.story && !r.submitted)) return; // not sent from the assessment yet: still its draft
         var p = {cid: r.cid, uid: u, from: "patient", kind: r.kind, blob: r.blob, extra: r.extra, at: r.at, state: r.state, code: r.code, submitted: r.submitted, localUrl: URL.createObjectURL(r.blob)};
         (p.submitted ? c.pending : c.tray).push(p);
       });
@@ -133,26 +137,31 @@
 
   // unsent photos and voice notes: IndexedDB, with a memory copy when it isn't available
   var mem = {}, gone = {}, dbp = null;
+  // storage that never answers counts as no storage: the memory copy carries on
+  var IDB_MAX = 4000;
+  function within(run) { return new Promise(function (ok) { var t = setTimeout(function () { ok(null); }, IDB_MAX); run(function (v) { clearTimeout(t); ok(v); }); }); }
   function db() {
     if (!window.indexedDB) return Promise.resolve(null);
-    return dbp || (dbp = new Promise(function (ok) { try { var q = window.indexedDB.open("alChat", 1);
+    return dbp || (dbp = within(function (ok) { try { var q = window.indexedDB.open("alChat", 1);
       q.onupgradeneeded = function () { q.result.createObjectStore("media", {keyPath: "cid"}); };
       q.onsuccess = function () { ok(q.result); }; q.onerror = function () { ok(null); }; } catch (e) { ok(null); } }));
   }
   function idb(mode, fn) {
-    return db().then(function (d) { if (!d) return null; return new Promise(function (ok) { try { var t = d.transaction("media", mode), r = fn(t.objectStore("media"));
+    return db().then(function (d) { if (!d) return null; return within(function (ok) { try { var t = d.transaction("media", mode), r = fn(t.objectStore("media"));
       t.oncomplete = function () { ok(r.result); }; t.onerror = t.onabort = function () { ok(null); }; } catch (e) { ok(null); } }); });
   }
   function mediaPut(p) {
-    if (gone[p.cid] || !p.uid) return;
-    var r = mem[p.cid] = {cid: p.cid, uid: p.uid, kind: p.kind, blob: p.blob, extra: p.extra, at: p.at, state: p.state, code: p.code, submitted: p.submitted};
-    idb("readwrite", function (s) { return s.put(r); });
+    if (gone[p.cid] || !p.uid) return Promise.resolve();
+    var r = mem[p.cid] = {cid: p.cid, uid: p.uid, kind: p.kind, blob: p.blob, extra: p.extra, at: p.at, state: p.state, code: p.code, submitted: p.submitted, story: p.story};
+    return idb("readwrite", function (s) { return s.put(r); });
   }
   function mediaDel(cid) { gone[cid] = 1; delete mem[cid]; return idb("readwrite", function (s) { return s["delete"](cid); }); }
   function mediaAll() {
     return idb("readonly", function (s) { return s.getAll(); }).then(function (l) {
       var m = {}; (l || []).concat(Object.keys(mem).map(function (k) { return mem[k]; })).forEach(function (r) { if (!gone[r.cid]) m[r.cid] = r; });
-      return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+      var all = Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return a.at < b.at ? -1 : a.at > b.at ? 1 : 0; });
+      all.unread = !l && !!window.indexedDB; // the storage didn't answer: what is missing here may still be there
+      return all;
     });
   }
   // keep a queued item across visits; add=false only updates an entry that wasn't deleted meanwhile
@@ -173,7 +182,10 @@
     if (!uid) return Promise.resolve();
     uid = String(uid);
     if (C && C.uid === uid) { var c = C; c.pending.concat(c.tray).forEach(function (p) { gone[p.cid] = 1; }); unmount(true); c.el.innerHTML = ""; }
+    if (live && live.uid === uid) live.h.stop(true);
     dropKeep(uid);
+    var sm = sentMap(); delete sm[uid]; setSentMap(sm);
+    Object.keys(sentMem).forEach(function (k) { if (k.indexOf(uid + "|") === 0) delete sentMem[k]; });
     setOutbox(outbox().filter(function (x) { return x.uid !== uid; }));
     dropMedia(uid);
     return mediaAll().then(function (l) { return Promise.all(l.filter(function (r) { return r.uid === uid; }).map(function (r) { return mediaDel(r.cid); })); });
@@ -183,18 +195,101 @@
   async function upload(ctx, kind, blob, extra) {
     var s = sess(ctx); if (!s) throw {status: 401};
     var q = "kind=" + kind + "&cid=" + encodeURIComponent(extra.cid) + (extra.dur ? "&dur=" + Math.min(MAX_VOICE_SEC, Math.max(1, Math.round(extra.dur))) : "") + (extra.w ? "&w=" + extra.w + "&h=" + extra.h : "");
-    var r; try { r = await fetch(ctx.base() + "/v1/chat/media?" + q, {method: "POST", headers: {Authorization: "Bearer " + s.session, "Content-Type": blob.type || "application/octet-stream"}, body: blob, cache: "no-store"}); }
-    catch (e) { throw {status: 0}; }
-    var j = null; try { j = await r.json(); } catch (e) {}
+    var stop = window.AbortController ? new AbortController() : null, t = stop && setTimeout(function () { stop.abort(); }, UP_MAX); // a hung upload is a lost connection
+    var r, j = null;
+    try {
+      try { r = await fetch(ctx.base() + "/v1/chat/media?" + q, {method: "POST", headers: {Authorization: "Bearer " + s.session, "Content-Type": blob.type || "application/octet-stream"}, body: blob, cache: "no-store", signal: stop ? stop.signal : undefined}); }
+      catch (e) { throw {status: 0}; }
+      try { j = await r.json(); } catch (e) {}
+    } finally { if (t) clearTimeout(t); }
     if (!r.ok) throw {status: r.status, message: j && j.message};
     return j && j.message;
   }
+  // one upload at a time per item: the chat's queue and sendVoice() share it
+  var flights = {}, sentMem = {};
+  function sentMap() { try { return JSON.parse(localStorage.getItem(VOICEK)) || {}; } catch (e) { return {}; } }
+  function setSentMap(m) { try { Object.keys(m).length ? localStorage.setItem(VOICEK, JSON.stringify(m)) : localStorage.removeItem(VOICEK); } catch (e) {} }
+  function sentId(uid, cid) { return sentMem[uid + "|" + cid] || (sentMap()[uid] || {})[cid] || ""; }
+  function remember(uid, cid, id) {
+    sentMem[uid + "|" + cid] = id;
+    var m = sentMap(), l = m[uid] || (m[uid] = {}); l[cid] = id;
+    Object.keys(l).slice(0, -VOICE_KEEP).forEach(function (k) { delete l[k]; });
+    setSentMap(m);
+  }
+  function transfer(ctx, uid, p) {
+    var k = uid + "|" + p.cid;
+    if (flights[k]) return flights[k];
+    return (flights[k] = (async function () {
+      try {
+        if (uid && accountOf(ctx) !== uid) throw {status: 401}; // never with another account's sign-in
+        var m = await upload(ctx, p.kind, p.blob, Object.assign({cid: p.cid}, p.extra));
+        if (uid && p.kind === "voice" && m && m.media) remember(uid, p.cid, m.media.id);
+        return m;
+      } finally { delete flights[k]; }
+    })());
+  }
+  // the row; undefined = read and not there; null = not known, the storage didn't answer
+  function stored(uid, cid) { return mediaAll().then(function (l) { return l.filter(function (r) { return r.cid === cid && r.uid === uid; })[0] || (l.unread && !gone[cid] ? null : undefined); }); }
+  // the media id of a recorded voice note, uploading it if nothing has yet; throws {status} (410: not on this phone any more)
+  async function sendVoice(ctx, cid) {
+    delete held[cid];
+    var uid = accountOf(ctx); if (!uid) throw {status: 401};
+    var id = sentId(uid, cid), r = null;
+    if (!id) {
+      r = await stored(uid, cid); id = sentId(uid, cid);
+      if (!id) {
+        if (!r) throw {status: r === null ? 0 : 410};
+        if (held[cid]) throw {status: 0}; // withdrawn while we were reading it
+        if (!r.submitted) await queueVoice(r);
+        if (held[cid]) throw {status: 0};
+        id = sentId(uid, cid); // another caller may have uploaded it while we were marking it
+        if (!id) { var m = await transfer(ctx, uid, r); id = m && m.media && m.media.id; }
+      }
+    }
+    if (!/^[0-9a-f]{32}$/.test(id || "")) throw {status: 415};
+    if (r) await mediaDel(cid);
+    return id;
+  }
+  function queueVoice(r) { r.submitted = true; r.state = r.state || "wait"; return mediaPut(r); } // from now on it is also in the chat's queue
+  // back to a draft the chat doesn't send
+  var held = {}, flushing = null; // held is set at once, so an upload that is about to start sees it
+  function voiceHold(ctx, cid) { held[cid] = 1; return stored(accountOf(ctx), cid).then(function (r) { if (r) { r.submitted = false; return mediaPut(r); } }); }
+
+  // assessment recordings still on the phone, without opening the chat. ready() runs only if there are any, and gives the cids
+  // that were sent before they could be marked (null = not now). Resolves to the ones of those that are settled
+  function voiceFlush(ctx, ready) { return flushing || (flushing = flushVoices(ctx, ready).finally(function () { flushing = null; })); }
+  async function flushVoices(ctx, ready) {
+    var list = (await mediaAll()).filter(function (r) { return r.story; }), done = [];
+    var owed = list.length ? await ready() : null, uid = accountOf(ctx);
+    if (!owed || !uid) return done;
+    for (var i = 0; i < list.length && accountOf(ctx) === uid; i++) {
+      var cid = list[i].cid; if (list[i].uid !== uid) continue;
+      var r = await stored(uid, cid);
+      if (!r || held[cid] || r.state === "fail") continue;
+      if (!r.submitted) { if (owed.indexOf(cid) < 0) continue; await queueVoice(r); }
+      done.push(cid);
+      if (held[cid]) continue;
+      if (sentId(uid, cid)) { await mediaDel(cid); continue; }
+      try {
+        var m = await transfer(ctx, uid, r);
+        if (m && C && C.uid === uid) { add(C, m); render(C); } // the open chat must not send it again
+        await mediaDel(cid);
+      } catch (e) {
+        var s = (e && e.status) || 0;
+        if (s < 400 || s >= 500 || s === 401 || s === 408 || s === 429) break; // another time
+        r = await stored(uid, cid); // read again: it may have been withdrawn meanwhile
+        if (r) { r.state = "fail"; r.code = s; await mediaPut(r); }
+      }
+    }
+    return done;
+  }
+
   async function media(c, id) {
     if (mediaUrl[id] && mediaUrl[id].uid === c.uid) return mediaUrl[id].u;
     var s = sess(c.ctx); if (!s) throw {status: 401};
     var r = await fetch(c.ctx.base() + "/v1/chat/media/" + encodeURIComponent(id), {headers: {Authorization: "Bearer " + s.session}, cache: "force-cache"});
     if (!r.ok) throw {status: r.status};
-    var b = await r.blob(); if (!alive(c)) throw {status: 401};
+    var b = await r.blob(); if (!(c.ok ? c.ok() : alive(c))) throw {status: 401};
     if (!mediaUrl[id]) mediaUrl[id] = {u: URL.createObjectURL(b), uid: c.uid};
     return mediaUrl[id].u;
   }
@@ -404,7 +499,7 @@
     try {
       var m;
       if (p.kind === "text") { var r = await c.ctx.api("/v1/chat", {method: "POST", body: {text: p.text, cid: p.cid}, keepSession: true}); m = r && r.message; }
-      else m = await upload(c.ctx, p.kind, p.blob, Object.assign({cid: p.cid}, p.extra));
+      else m = await transfer(c.ctx, p.uid || "", p);
       unpersist(p);
       if (!alive(c)) return false;
       if (m) add(c, m); c.pending = c.pending.filter(function (x) { return x !== p; });
@@ -483,31 +578,115 @@
 
   // voice: tap the mic to start, tap again to stop, then listen, delete or send
   function recMime() { var l = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"]; for (var i = 0; i < l.length; i++) if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(l[i])) return l[i]; return ""; }
+  // the recorder without a screen. Calls back once with {blob, dur}, {short} or null (cancelled); null if not wanted any more
+  var STOP_MAX = 3000, STOP_LAST = 10000; // after stop(): with something recorded, and with nothing yet
+  async function capture(wanted, onTime, onEnd) {
+    if (!window.MediaRecorder || !navigator.mediaDevices) throw "no";
+    var stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
+    catch (e) { throw "mic"; }
+    var off = function () { stream.getTracks().forEach(function (t) { t.stop(); }); };
+    if (!wanted()) { off(); return null; }
+    var mt = recMime(), rec, chunks = [], t0 = Date.now(), cancelled = false, timer = 0, stopped = 0;
+    var end = function (v) { off(); clearInterval(timer); var f = onEnd; onEnd = null; if (f) f(v); };
+    var h = {stop: function (cancel) { if (stopped && !cancel) return; stopped = stopped || Date.now(); cancelled = !!cancel; clearInterval(timer); if (cancelled) off(); try { rec.stop(); setTimeout(function () { if (chunks.length || cancelled) finish(); else setTimeout(finish, STOP_LAST - STOP_MAX); }, STOP_MAX); } catch (e) { end(null); } }};
+    var finish = function () { // onstop, or the timers above when it never fires. Nothing recorded = the microphone failed
+      if (!onEnd) return;
+      var dur = ((stopped || Date.now()) - t0) / 1000;
+      end(cancelled ? null : dur < 1 ? {short: true} : !chunks.length ? {mic: true} : {blob: new Blob(chunks, {type: (rec.mimeType || mt || "audio/webm").split(";")[0]}), dur: dur});
+    };
+    try {
+      rec = new MediaRecorder(stream, mt ? {mimeType: mt, audioBitsPerSecond: 32000} : undefined);
+      rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+      rec.onstop = finish;
+      rec.start(1000);
+    } catch (e) { off(); throw "mic"; }
+    timer = setInterval(function () { var s = (Date.now() - t0) / 1000; onTime(s); if (s >= MAX_VOICE_SEC) h.stop(false); }, 250);
+    return h;
+  }
+  function chatMicLine() { return T("محتاجين إذن الميكروفون عشان تسجّل فويس. افتح إعدادات المتصفح واسمح للموقع بالميكروفون.", "Voice notes need the microphone. Allow it for this site in your browser settings."); }
+  function micLine() { return T("محتاجين إذن الميكروفون عشان تسجّل. اسمح بيه من إعدادات المتصفح، أو اكتب إيه اللي حصل.", "Recording needs the microphone. Allow it in your browser settings, or type what happened."); }
   async function recStart(c) {
     if (c.rec || c.asking) return;
-    if (!window.MediaRecorder || !navigator.mediaDevices) { err(T("الموبايل ده مش بيسجّل فويس من المتصفح. ابعت رسالة مكتوبة.", "This browser can't record voice notes. Please type your message.")); return; }
-    var stream; c.asking = true;
-    try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
-    catch (e) { err(T("محتاجين إذن الميكروفون عشان تسجّل فويس. افتح إعدادات المتصفح واسمح للموقع بالميكروفون.", "Voice notes need the microphone. Allow it for this site in your browser settings.")); return; }
+    var h; c.asking = true;
+    try {
+      h = await capture(function () { return alive(c); }, function (s) { c.recTime.textContent = mmss(s); }, function (v) {
+        var send = c.rec && c.rec.send; c.rec = null; recUi(c, false); if (!v || !alive(c)) return;
+        if (v.mic) { err(chatMicLine()); return; }
+        if (v.short) { err(T("الفويس قصير قوي.", "That voice note is too short.")); return; }
+        trayAdd(c, {kind: "voice", blob: v.blob, extra: {dur: v.dur}});
+        if (send) submit(c);
+      });
+    }
+    catch (e) {
+      err(e === "no" ? T("الموبايل ده مش بيسجّل فويس من المتصفح. ابعت رسالة مكتوبة.", "This browser can't record voice notes. Please type your message.")
+        : chatMicLine());
+      return;
+    }
     finally { c.asking = false; }
-    var off = function () { stream.getTracks().forEach(function (t) { t.stop(); }); };
-    if (!alive(c)) { off(); return; }
-    var mt = recMime(), rec = new MediaRecorder(stream, mt ? {mimeType: mt, audioBitsPerSecond: 32000} : undefined), chunks = [], t0 = Date.now(), r = {rec: rec, cancel: false, send: false};
-    c.rec = r;
-    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
-    rec.onstop = function () {
-      off(); clearInterval(c.recTick); c.rec = null; recUi(c, false); if (r.cancel || !alive(c)) return;
-      var dur = (Date.now() - t0) / 1000; if (dur < 1) { err(T("الفويس قصير قوي.", "That voice note is too short.")); return; }
-      trayAdd(c, {kind: "voice", blob: new Blob(chunks, {type: (rec.mimeType || mt || "audio/webm").split(";")[0]}), extra: {dur: dur}});
-      if (r.send) submit(c);
-    };
-    rec.start(1000); recUi(c, true);
-    c.recTick = setInterval(function () { var s = (Date.now() - t0) / 1000; c.recTime.textContent = mmss(s); if (s >= MAX_VOICE_SEC) recStop(c, false); }, 250);
+    if (!h) return;
+    c.rec = h; recUi(c, true);
   }
-  function recStop(c, cancel) { if (!c.rec) return; c.rec.cancel = !!cancel; clearInterval(c.recTick); try { c.rec.rec.stop(); } catch (e) { c.rec = null; recUi(c, false); } }
+  function recStop(c, cancel) { if (c.rec) c.rec.stop(!!cancel); }
   function recUi(c, on) {
     c.box.hidden = on; c.picBtn.hidden = on; c.recBox.hidden = !on; c.menu.hidden = true; c.recTime.textContent = "0:00";
     c.mic.classList.toggle("rec", on); c.mic.innerHTML = on ? I.stop : I.mic; c.mic.setAttribute("aria-label", on ? T("وقّف التسجيل", "Stop recording") : T("سجّل فويس", "Record a voice note"));
+  }
+
+  // the recorder outside the chat: the page gives an element and o = {get() -> {cid, dur}, set(cid, dur)}. A recording is a draft until sendVoice()
+  var SR = null, live = null, asking = 0, gen = 0;
+  function mountRecorder(el, ctx, o) { if (SR && SR.url) revoke(SR.url); SR = {el: el, ctx: ctx, o: o, url: ""}; draw(); }
+  function draw(note) {
+    var s = SR; if (!s) return;
+    if (s.url) { revoke(s.url); s.url = ""; }
+    var el = s.el; el.textContent = ""; el.className = "alr"; el.setAttribute("data-i18n-skip", "");
+    var box = mk("div", {}), line = mk("p", {"class": "alr-line", role: "status", text: note || ""});
+    el.appendChild(box); el.appendChild(line);
+    if (live) {
+      var stop = button("alr-b rec", "stop", T("وقّف التسجيل", "Stop recording"), I.stop, stopRecording); stop.appendChild(live.time); box.appendChild(stop); return;
+    }
+    var can = !!(window.MediaRecorder && navigator.mediaDevices), cid = s.o.get().cid, uid = accountOf(s.ctx);
+    if (!cid) {
+      if (can && uid) box.appendChild(button("alr-b", "rec", T("سجّل فويس", "Record a voice note"), I.mic + "<span>" + T("سجّل فويس", "Record a voice note") + "</span>", recNew));
+      else line.textContent = noRec();
+      return;
+    }
+    stored(uid, cid).then(function (r) {
+      if (SR !== s || box.parentNode !== el || s.o.get().cid !== cid) return;
+      var id = r ? "" : sentId(uid, cid);
+      if (r === undefined && !id) { s.o.set("", 0); draw(); return; }
+      if (r) s.url = URL.createObjectURL(r.blob);
+      var me = {ctx: s.ctx, uid: uid, ok: function () { return SR === s && accountOf(s.ctx) === uid; }};
+      box.className = "alr-has";
+      if (r || id) box.appendChild(player(me, s.url, id, s.o.get().dur));
+      box.appendChild(button("alr-b", "drop", "", T("امسح وسجّل تاني", "Delete and record again"), function () { mediaDel(cid); s.o.set("", 0); draw(); }));
+    });
+  }
+  function noRec() { return T("التسجيل مش متاح دلوقتي. اكتب إيه اللي حصل.", "Recording isn't available right now. Please type what happened."); }
+  async function recNew() {
+    var s = SR; if (!s || live || asking) return;
+    var uid = accountOf(s.ctx), n = (asking = ++gen), time = mk("span", {text: "0:00"}), done, saved = new Promise(function (ok) { done = ok; });
+    var h;
+    try {
+      h = await capture(function () { return n === gen; }, function (sec) { time.textContent = mmss(sec); }, function (v) {
+        live = null;
+        if (!v || !v.blob || accountOf(s.ctx) !== uid) { draw(v && v.short ? T("الفويس قصير قوي. سجّل تاني.", "That voice note is too short. Record again.") : v && v.mic && accountOf(s.ctx) === uid ? micLine() : ""); done(); return; }
+        var p = {cid: newId(), uid: uid, kind: "voice", blob: v.blob, extra: {dur: v.dur}, at: new Date().toISOString(), state: "wait", submitted: false, story: true};
+        mediaPut(p).then(function () { if (accountOf(s.ctx) === uid) s.o.set(p.cid, v.dur); draw(); done(); });
+      });
+    } catch (e) {
+      asking = 0;
+      draw(e === "mic" ? micLine() : noRec());
+      return;
+    }
+    asking = 0;
+    if (h) { live = {h: h, uid: uid, time: time, done: saved}; draw(); }
+  }
+  // stop and keep what is being recorded; also drops a permission question not answered yet
+  function stopRecording() {
+    gen++; asking = 0;
+    if (!live) return Promise.resolve();
+    var l = live; l.h.stop(false); return l.done;
   }
 
   // full-screen photo: pinch, double tap, wheel, buttons and keys; the phone's Back closes only this
@@ -678,7 +857,7 @@
     var a = e.target.closest && e.target.closest('a[href^="#chat"]'); if (!a) return;
     if (a.target) { e.preventDefault(); location.hash = a.getAttribute("href"); }
   }, true);
-  addEventListener("hashchange", function () { if (location.hash.indexOf("#chat") !== 0) unmount(); navChat(); });
+  addEventListener("hashchange", function () { stopRecording(); if (location.hash.indexOf("#chat") !== 0) unmount(); navChat(); });
   setInterval(function () { if (!document.hidden) navChat(); }, 60000);
 
   // visit counter: one count per visit, no name and no IP kept; a random id on this device tells new visitors from returning ones
@@ -693,5 +872,6 @@
     } catch (e) {}
   }
 
-  window.ALChat = {v: V, mount: mount, unmount: unmount, forget: forget, nav: navChat, hit: hit, icon: I.chat};
+  window.ALChat = {v: V, mount: mount, unmount: unmount, forget: forget, nav: navChat, hit: hit, icon: I.chat,
+    mountRecorder: mountRecorder, stopRecording: stopRecording, sendVoice: sendVoice, voiceFlush: voiceFlush, voiceHold: voiceHold, voiceDrop: mediaDel};
 })();
