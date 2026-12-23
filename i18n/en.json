@@ -1671,7 +1671,8 @@
   "اخترت: {what}": "You chose: {what}",
   "بنجهّز أداة التحليل… أول مرة ممكن تاخد دقيقة ({s} ث · {p}%)": "Preparing the analysis tool… the first time can take a minute ({s} s · {p}%)",
   "بنجهّز أداة التحليل… أول مرة ممكن تاخد دقيقة ({s} ث · {p}%) — هنبدأ العدّ أول ما تجهز": "Preparing the analysis tool… the first time can take a minute ({s} s · {p}%) — the countdown starts once it is ready",
-  "مدة التسجيل {n} ثواني": "Recording length: {n} seconds"
+  "مدة التسجيل {n} ثواني": "Recording length: {n} seconds",
+  "هتاخد حوالي {n} دقايق، ومفتوحة لكل الأعمار.": "It takes about {n} minutes and is open to all ages."
  },
  "وجع شديد بعد وقعة أو خبطة على الكتف": "Severe pain after a fall or a blow to the shoulder",
  "أو شكل الكتف اتغيّر، أو مش قادر تحرّك الدراع خالص.": "Or the shoulder looks deformed, or you can't move the arm at all.",
@@ -2064,5 +2065,14 @@
  "نقط الجسم ونتايج اختباراتك، وصورة من الاختبار لو قلنالك عليها قبل الكاميرا.": "Body points and your test results, and a picture from the test if we told you about it before the camera.",
  "في بعض التقييمات بتتحفظ صورة من كل اختبار لكل ناحية بنصوّرها في تقريرك، وبنقولك ده قبل ما الكاميرا تفتح. وشك بيتغطى على موبايلك قبل ما الصورة تتبعت، ولو مكانه مش مؤكد الصورة ما بتتبعتش. والصور دي ما بتتخزنش على موبايلك.": "In some assessments one picture from each test, for each side we record, is saved in your report, and we tell you before the camera opens. Your face is covered on your phone before the picture is sent, and if its place is not certain the picture is not sent. These pictures are not stored on your phone.",
  "الصور الثابتة من اختبارات أسفل الضهر، بس لو إنت وافقت.": "Still pictures from the low-back tests, only if you agreed.",
- "أسفل الضهر والحوض من ورا": "Lower back and back of the pelvis"
+ "أسفل الضهر والحوض من ورا": "Lower back and back of the pelvis",
+ "صور اختبارات أسفل الضهر بتظهر في نتيجتك، واللي بيشوفها إنت ود. أمجد بس.": "The low-back test photos appear in your result. Only you and Dr. Amgad see them.",
+ "صورة من كل وقفة، وصورة للركبتين.": "One photo from each standing test, and one of your knees.",
+ "الصور بتظهر في نتيجتك، واللي بيشوفها إنت ود. أمجد بس.": "The photos appear in your result. Only you and Dr. Amgad see them.",
+ "احكيلي إيه اللي حصل": "Tell me what happened",
+ "اتصبت إزاي، وإمتى، وحاسس بإيه؟ اكتب أو سجّل فويس، الأسهل ليك.": "How did you get hurt, when, and what do you feel? Type it or record a voice note, whichever is easier.",
+ "اكتب إيه اللي حصل أو سجّل فويس": "Type what happened or record a voice note",
+ "الفويس ما اتبعتش. اكتب إيه اللي حصل.": "The voice note didn't go. Please type what happened.",
+ "التسجيل مش متاح دلوقتي. اكتب إيه اللي حصل.": "Recording isn't available right now. Please type what happened.",
+ "اللي كتبته أو سجّلته بصوتك عن اللي حصل.": "What you typed or recorded about what happened."
 }
