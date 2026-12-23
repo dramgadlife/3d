@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   if (window.ALChat) return;
-  var V = "4";
+  var V = "5";
   var PAGE = 200, TEXT_MAX = 2000, RETRY_MIN = 5000, LIMIT_MIN = 30000, LIMIT_MAX = 300000, MAX_VOICE_SEC = 180, IMG_MAX = 1600, IMG_Q = 0.8, POLL_FAST = 5000, POLL_SLOW = 20000, POLL_MAX = 40000, FAST_FOR = 120000;
   var MAX_PHOTOS = 6, ZOOM_MAX = 6, TA_MAX = 96;
   var OUTK = "alChatOut"; // text messages waiting to be sent (phone offline or server off), each with its account
@@ -672,7 +672,8 @@
         live = null;
         if (!v || !v.blob || accountOf(s.ctx) !== uid) { draw(v && v.short ? T("الفويس قصير قوي. سجّل تاني.", "That voice note is too short. Record again.") : v && v.mic && accountOf(s.ctx) === uid ? micLine() : ""); done(); return; }
         var p = {cid: newId(), uid: uid, kind: "voice", blob: v.blob, extra: {dur: v.dur}, at: new Date().toISOString(), state: "wait", submitted: false, story: true};
-        mediaPut(p).then(function () { if (accountOf(s.ctx) === uid) s.o.set(p.cid, v.dur); draw(); done(); });
+        // null = the phone did not confirm it was stored: the page is told the recording lives in this visit only
+        mediaPut(p).then(function (key) { if (accountOf(s.ctx) === uid) s.o.set(p.cid, v.dur, key === null); draw(); done(); });
       });
     } catch (e) {
       asking = 0;
@@ -682,11 +683,11 @@
     asking = 0;
     if (h) { live = {h: h, uid: uid, time: time, done: saved}; draw(); }
   }
-  // stop and keep what is being recorded; also drops a permission question not answered yet
-  function stopRecording() {
+  // stop and keep what is being recorded (cancel === true: throw it away and cut the microphone at once; the stop button passes an event); also drops a permission question not answered yet
+  function stopRecording(cancel) {
     gen++; asking = 0;
     if (!live) return Promise.resolve();
-    var l = live; l.h.stop(false); return l.done;
+    var l = live; l.h.stop(cancel === true); return l.done;
   }
 
   // full-screen photo: pinch, double tap, wheel, buttons and keys; the phone's Back closes only this
@@ -873,5 +874,6 @@
   }
 
   window.ALChat = {v: V, mount: mount, unmount: unmount, forget: forget, nav: navChat, hit: hit, icon: I.chat,
-    mountRecorder: mountRecorder, stopRecording: stopRecording, sendVoice: sendVoice, voiceFlush: voiceFlush, voiceHold: voiceHold, voiceDrop: mediaDel};
+    mountRecorder: mountRecorder, stopRecording: stopRecording, sendVoice: sendVoice, voiceFlush: voiceFlush, voiceHold: voiceHold, voiceDrop: mediaDel,
+    voiceKept: function (cid) { return !!mem[cid]; }};
 })();
