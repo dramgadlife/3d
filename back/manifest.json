@@ -12,5 +12,7 @@
  "legLen/knees": {"file":"legLen-knees.jpg","w":689,"h":780,"ar":"نام على ضهرك واتني ركبك، وقدميك جنب بعض","en":"Lie on your back, knees bent, feet side by side"},
  "phone/knees": {"file":"phone-knees.jpg","w":689,"h":780,"ar":"حد تاني يصوّرك من عند قدميك، على ارتفاع الركب، حوالي متر ونص","en":"Someone else takes the photo from your feet, at knee height, about 1.5 m away"},
  "lbWall/right": {"file":"lbWall-right.jpg","w":446,"h":780,"ar":"على قد ما ترتاح","en":"Only as far as is comfortable"},
- "lbWall/left": {"file":"lbWall-left.jpg","w":446,"h":780,"ar":"على قد ما ترتاح","en":"Only as far as is comfortable"}
+ "lbWall/left": {"file":"lbWall-left.jpg","w":446,"h":780,"ar":"على قد ما ترتاح","en":"Only as far as is comfortable"},
+ "lbExt/right": {"file":"lbExt-right.jpg","w":660,"h":528,"ar":"رفعة صغيرة مريحة","en":"A small, comfortable lift"},
+ "lbExt/left": {"file":"lbExt-left.jpg","w":660,"h":528,"ar":"رفعة صغيرة مريحة","en":"A small, comfortable lift"}
 }
