@@ -2165,6 +2165,7 @@
  "التقييم وصل. الصور لسه بتترفع": "Your assessment arrived. The pictures are still uploading",
  "التقييم وصل. فيه صور لسه ما وصلتش": "Your assessment arrived. Some pictures have not arrived yet",
  "التقييم وصل. فيه صور لسه ما وصلتش - محفوظة على موبايلك": "Your assessment arrived. Some pictures have not arrived yet; they are saved on your phone",
+ "التقييم وصل، بس فيه صور ما اتبعتتش. محفوظة على موبايلك": "Your assessment arrived, but some pictures were not sent. They are saved on your phone",
  "التقييم وصل، بس فيه صور ما وصلتش": "Your assessment arrived, but some pictures did not arrive",
  "وصل. كل حاجة وصلت لد. أمجد": "It arrived. Dr. Amgad received everything",
  "احفظ تقييمك وشوف نتيجتك": "Save your assessment and see your result",
@@ -2194,5 +2195,17 @@
  "حسابك محتفظ بالمحفوظ فيه، علشان كده اللي عملته قبل الدخول ما اتبعتش. هو لسه محفوظ على موبايلك، وتقدر تمسحه.": "Your account kept what it already had, so what you did before signing in was not sent. It is still saved on your phone, and you can delete it.",
  "في تقييم على الموبايل ده مربوط بحساب تاني، علشان كده مش هيتبعت من الحساب ده.": "There is an assessment on this phone linked to another account, so it will not be sent from this account.",
  "التقييم اللي على الموبايل مربوط بحساب. ادخل بنفس الحساب علشان يتبعت.": "The assessment on this phone is linked to an account. Sign in with the same account to send it.",
- "دخول": "Sign in"
+ "دخول": "Sign in",
+ "الصورة لسه مستنية تأكيدك: احفظها أو ارفضها قبل الإرسال.": "The picture is still waiting for your confirmation: keep it or reject it before sending.",
+ "مستنية تأكيدك": "Waiting for your confirmation",
+ "ارجع للصورة": "Back to the picture",
+ "وافقت على إرسال الصور": "You agreed to send the photos",
+ "✓ وافقت على إرسال الصور": "✓ You agreed to send the photos",
+ "وافقت على إرسال صورة الوقفة": "You agreed to send the standing photo",
+ "✓ وافقت على إرسال صورة الوقفة": "✓ You agreed to send the standing photo",
+ "تغيير": "Change",
+ "هتسجّل دخول في الآخر علشان تبعت وتشوف نتيجتك. إجاباتك على موبايلك بس، وبتتمسح بعد 7 أيام.": "You sign in at the end to send and see your result. Your answers stay on your phone only and are deleted after 7 days.",
+ "وكمان صورة الوقفة اللي بترفعها.": "Also the standing photo you upload.",
+ "إلغاء الموافقة": "Withdraw consent",
+ "فيه تقييم لسه ما اتبعتش. ادخل حسابك علشان يتبعت": "An assessment has not been sent yet. Sign in to your account so it can be sent"
 }
