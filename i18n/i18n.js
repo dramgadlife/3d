@@ -3,7 +3,7 @@
 (function () {
   var KEY = "alLang", BASE = "https://dramgadlife.github.io/3d/i18n/", V = "24", M3D = "dramgadlife.github.io/3d/";
   var framed = false; try { framed = window.top !== window; } catch (e) { framed = true; }
-  var onBlog = !framed && /blogspot\.com$/.test(location.hostname);
+  var onBlog = !framed && /blogspot\.com$|^(www\.)?amgadlife\.com$/.test(location.hostname);
   var q = null; try { q = new URLSearchParams(location.search).get("lang"); } catch (e) {}
   var lang = "ar";
   if (!onBlog) lang = q === "en" ? "en" : "ar";
