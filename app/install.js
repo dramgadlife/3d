@@ -46,7 +46,7 @@
     ".alpwa-bar.on{transform:none;opacity:1;pointer-events:auto}" +
     "@media (min-width:900px){.alpwa-bar{left:20px;right:auto;bottom:20px;width:380px;margin:0}}" +
     /* account card + footer row */
-    "button.card[data-pwa].alpwa-card{display:flex!important;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer;border-color:rgba(226,194,122,.4)!important;background:linear-gradient(180deg,rgba(226,194,122,.08),rgba(226,194,122,.02))!important}" +
+    "button.card[data-pwa].alpwa-card:not([hidden]){display:flex!important;align-items:center;gap:12px;width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer;border-color:rgba(226,194,122,.4)!important;background:linear-gradient(180deg,rgba(226,194,122,.08),rgba(226,194,122,.02))!important}" +
     ".alpwa-card .alpwa-go{pointer-events:none}[data-pwa][hidden],.alpwa-f[hidden],.alpwa-bar[hidden]{display:none!important}" +
     ".alpwa-f{display:flex;justify-content:center;margin:18px 0 8px}" +
     ".alpwa-fb{display:inline-flex;align-items:center;gap:10px;height:50px;padding:0 18px 0 8px;border-radius:14px;border:1px solid rgba(226,194,122,.5);background:rgba(226,194,122,.07);color:#e2c27a;font-weight:700;font-size:var(--fs-btn,.9375rem);cursor:pointer}" +
