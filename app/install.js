@@ -23,7 +23,8 @@
   var standalone = function () { try { return ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"].some(function (m) { return matchMedia("(display-mode: " + m + ")").matches; }) || navigator.standalone === true || document.referrer.indexOf("android-app://") === 0 || localStorage.getItem(INST) === "1"; } catch (e) { return false; } };
   var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var hidden = function () { try { var t = +localStorage.getItem(HIDE) || 0; return Date.now() - t < 7 * 864e5; } catch (e) { return false; } };
-  addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); dp = e; });
+  /* the browser offers this only while the app is NOT installed: it overrules our saved "installed" mark (the visitor removed the app) */
+  addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); dp = e; try { localStorage.removeItem(INST); } catch (x) {} sync(); place(); });
   addEventListener("appinstalled", function () { dp = null; try { localStorage.setItem(INST, "1"); } catch (e) {} sync(); });
 
   var G = "linear-gradient(135deg,#f6e0a0 0%,#e2c27a 45%,#b8913f 100%)";
