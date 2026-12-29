@@ -1,5 +1,5 @@
 /* Amgad Life — install the blog like an app.
-   - A floating "Amgad Life app" bar for every visitor (corner on desktop; on mobile it shows once the hero is scrolled past, so it never covers the hero button). Hidden once installed, or for 7 days after × .
+   - A floating "Amgad Life app" bar for every visitor (corner on desktop; it sits above the page's own bottom bars and steps aside whenever a button would be under it). Hidden once installed, or for 7 days after × .
    - The «حسابي» card and the footer get the same look.
    - Chrome/Edge/Android: the browser's own install window. iPhone/iPad: short Safari steps. Other browsers: menu steps. */
 (function () {
@@ -88,7 +88,7 @@
 
   /* floating bar */
   var bar = null;
-  function hideBar() { pad(false); if (bar) { bar.classList.remove("on"); var b = bar; bar = null; setTimeout(function () { b.remove(); }, 500); } }
+  function hideBar() { if (bar) { bar.classList.remove("on"); var b = bar; bar = null; setTimeout(function () { b.remove(); }, 500); } room(); }
   function makeBar() {
     if (bar || standalone() || hidden() || !document.body) return;
     bar = el("div", "alpwa-bar"); bar.setAttribute("data-i18n-skip", ""); bar.dir = en ? "ltr" : "rtl"; bar.setAttribute("role", "region"); bar.setAttribute("aria-label", T.name);
@@ -97,26 +97,54 @@
     bar.appendChild(icon()); bar.appendChild(texts()); bar.appendChild(gb); bar.appendChild(cl);
     document.body.appendChild(bar);
   }
-  function wide() { return innerWidth >= 900; }
-  /* on mobile, wait while a button sits where the bar would go (the hero's big button) */
+  /* height taken by the page's own bars fixed at the bottom (measured, no class list): the install bar sits above them */
+  function floor() {
+    var f = 0, l = document.body.children;
+    for (var i = 0; i < l.length; i++) {
+      var e = l[i]; if (e === bar || /\balpwa-/.test(e.className)) continue;
+      var c = getComputedStyle(e); if (c.position !== "fixed" || c.display === "none" || c.visibility === "hidden") continue;
+      var h = e.offsetHeight, b = parseFloat(c.bottom);
+      if (h && h < innerHeight * 0.6 && b >= 0 && b < 40) f = Math.max(f, b + h);
+    }
+    return f;
+  }
+  /* how far up from the bottom edge the bar reaches (0 when it is not displayed) */
+  function reach() { return bar && bar.offsetHeight ? parseFloat(getComputedStyle(bar).bottom) + bar.offsetHeight : 0; }
+  /* would a button be under the bar? (test its resting rectangle; [data-over-bar] moves up by itself) */
   function blocked() {
-    try { var h = bar ? bar.style.visibility : ""; if (bar) bar.style.visibility = "hidden";
-      var hit = document.elementFromPoint(innerWidth / 2, innerHeight - 40); if (bar) bar.style.visibility = h;
-      return !!(hit && hit.closest && hit.closest("a,button,[role=button],input,select,textarea")); } catch (e) { return false; }
+    var r = reach(); if (!r) return false;
+    var x = bar.offsetLeft, w = bar.offsetWidth, h = bar.offsetHeight, top = innerHeight - r, v = bar.style.visibility, hit = false;
+    bar.style.visibility = "hidden";
+    for (var i = 0; i <= 8 && !hit; i++) for (var j = 0; j <= 4 && !hit; j++) {
+      var e = document.elementFromPoint(x + 2 + (w - 4) * i / 8, top + 2 + (h - 4) * j / 4);
+      hit = !!(e && e.closest && e.closest("a,button,[role=button],input,select,textarea,summary") && !e.closest("[data-over-bar]"));
+    }
+    bar.style.visibility = v; return hit;
+  }
+  /* room under the page so the bar never hides the last lines, and --alpwa-h for whatever floats above it */
+  function room() {
+    var b = document.body; if (!b) return;
+    var r = Math.ceil(reach()), on = r && bar.classList.contains("on") ? r + "px" : "0px", d = document.documentElement.style;
+    if (d.getPropertyValue("--alpwa-h") !== on) d.setProperty("--alpwa-h", on);
+    if (r) { if (!b.hasAttribute("data-alpwa-pb")) b.setAttribute("data-alpwa-pb", b.style.paddingBottom || ""); if (b.style.paddingBottom !== r + "px") b.style.paddingBottom = r + "px"; }
+    else if (b.hasAttribute("data-alpwa-pb")) { b.style.paddingBottom = b.getAttribute("data-alpwa-pb"); b.removeAttribute("data-alpwa-pb"); }
   }
   function place() {
     if (standalone() || hidden()) return hideBar();
-    var sp = document.getElementById("alsplash"); if (sp && !sp.classList.contains("out") && getComputedStyle(sp).display !== "none") { if (bar) bar.classList.remove("on"); pad(false); return; }
-    var y = scrollY || document.documentElement.scrollTop || 0, on = bar && bar.classList.contains("on");
-    var show = wide() || y > innerHeight * 0.75 || (on ? !(y < innerHeight * 0.3 && blocked()) : !blocked());
-    if (show) { makeBar(); if (bar) requestAnimationFrame(function () { bar && bar.classList.add("on"); }); }
-    else if (bar) bar.classList.remove("on");
-    pad(show && !!bar && !wide());
+    var sp = document.getElementById("alsplash"); if (sp && !sp.classList.contains("out") && getComputedStyle(sp).display !== "none") { if (bar) bar.classList.remove("on"); room(); return; }
+    makeBar(); if (!bar) return;
+    var f = floor(), at = f ? Math.ceil(f) + 8 + "px" : "";
+    if (bar.style.bottom !== at) bar.style.bottom = at;
+    var show = !blocked();
+    if (show) requestAnimationFrame(function () { if (bar) { bar.classList.add("on"); room(); } });
+    else bar.classList.remove("on");
+    room();
   }
-  /* room under the page so the bar never hides the last lines */
-  function pad(on) { var b = document.body; if (!b) return; if (on && !b.hasAttribute("data-alpwa-pb")) { b.setAttribute("data-alpwa-pb", b.style.paddingBottom || ""); b.style.paddingBottom = "88px"; } else if (!on && b.hasAttribute("data-alpwa-pb")) { b.style.paddingBottom = b.getAttribute("data-alpwa-pb"); b.removeAttribute("data-alpwa-pb"); } }
-  var tk = false; addEventListener("scroll", function () { if (!tk) { tk = true; requestAnimationFrame(function () { tk = false; place(); }); } }, {passive: true});
-  addEventListener("resize", place);
+  var tk = false; function later() { if (!tk) { tk = true; setTimeout(function () { tk = false; place(); }, 120); } }
+  addEventListener("scroll", later, {passive: true});
+  addEventListener("resize", later);
+  addEventListener("hashchange", later);
+  document.addEventListener("transitionend", function (e) { if (bar && !bar.contains(e.target)) later(); });
 
   /* «حسابي» card and footer row */
   function upgrade() {
@@ -140,6 +168,12 @@
     if (on) hideBar();
   }
   var pend = false;
-  function boot() { sync(); var tries = 0; setTimeout(function loop() { place(); if (++tries < 14) setTimeout(loop, 1500); }, 1500); new MutationObserver(function () { if (!pend) { pend = true; requestAnimationFrame(function () { pend = false; sync(); }); } }).observe(document.body, {childList: true, subtree: true}); }
+  function boot() { sync(); var tries = 0; setTimeout(function loop() { place(); if (++tries < 14) setTimeout(loop, 1500); }, 1500); new MutationObserver(function (l) {
+    /* a bar opening, closing or redrawing anywhere on the page moves the install bar */
+    var child = false, other = false;
+    for (var i = 0; i < l.length; i++) { if (bar && bar.contains(l[i].target)) continue; other = true; if (l[i].type === "childList") child = true; }
+    if (other) later();
+    if (child && !pend) { pend = true; requestAnimationFrame(function () { pend = false; sync(); }); }
+  }).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"]}); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
