@@ -255,7 +255,7 @@
  "اختار طريقك": "Choose your path",
  "الخطوات": "Steps",
  "صورة مقسومة لسبّاح ولاعب كرة قدم أثناء الأداء الرياضي": "Split image of a swimmer and a footballer in action",
- "سيدة في الخمسينات تتدرب على وسادة توازن بمتابعة أخصائي علاج طبيعي": "A woman in her fifties training on a balance pad with a physiotherapist",
+ "سيدة في الخمسينات تتدرب على وسادة توازن بمتابعة أخصائي تأهيل": "A woman in her fifties training on a balance pad with a rehabilitation specialist",
  "رجل يعمل في مكتب مستلقٍ على بطنه بينما يفحص أخصائي أسفل ظهره": "An office worker lying face down while a specialist examines his lower back",
  "لقطة قريبة ليدين تفحصان ركبة وبجانبها تابلت يعرض نموذجاً ثلاثي الأبعاد لعضلات الساق": "Close-up of hands examining a knee next to a tablet showing a 3D model of the leg muscles",
  "مثلًا: محمد": "e.g. Mohamed",
@@ -2344,5 +2344,10 @@
  "↩ لسه ما خلصتوش، رجّعه": "↩ Not finished yet, put it back",
  "✓ التمارين الخلصانة (": "✓ Finished exercises (",
  "← رجوع": "← Back",
- "محجوز": "Booked"
+ "محجوز": "Booked",
+ "عايز تفهم نتيجتك؟ كلّمني واتساب": "Want to understand your result? Message me on WhatsApp",
+ "د. أمجد بيرد عليك بنفسه": "Dr. Amgad replies to you himself",
+ "كلّمني واتساب": "Message me on WhatsApp",
+ "كلّم د. أمجد واتساب": "WhatsApp Dr. Amgad",
+ "واتساب:": "WhatsApp:"
 }
