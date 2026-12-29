@@ -110,17 +110,66 @@
   }
   /* how far up from the bottom edge the bar reaches (0 when it is not displayed) */
   function reach() { return bar && bar.offsetHeight ? parseFloat(getComputedStyle(bar).bottom) + bar.offsetHeight : 0; }
-  /* would a button be under the bar? (test its resting rectangle; [data-over-bar] moves up by itself) */
+  var TAPS = "a,button,[role=button],input,select,textarea,summary";
+  /* the controls inside a rectangle (sample grid), looking through [data-over-bar] (it moves out of the way itself) and through the install bar (it may still be fading) */
+  function under(x, y, w, h, nx, ny) {
+    var out = [];
+    var page = function (n) { return !n.closest("[data-over-bar]") && !(bar && bar.contains(n)); };
+    for (var i = 0; i <= nx; i++) for (var j = 0; j <= ny; j++) {
+      var e = document.elementsFromPoint(x + w * i / nx, y + h * j / ny).filter(page)[0];
+      var t = e && e.closest && e.closest(TAPS);
+      if (t) out.push(t);
+    }
+    return out;
+  }
+  /* would a button be under the bar? (test its resting rectangle) */
   function blocked() {
     var r = reach(); if (!r) return false;
-    var x = bar.offsetLeft, w = bar.offsetWidth, h = bar.offsetHeight, top = innerHeight - r, v = bar.style.visibility, hit = false;
-    bar.style.visibility = "hidden";
-    for (var i = 0; i <= 8 && !hit; i++) for (var j = 0; j <= 4 && !hit; j++) {
-      var e = document.elementFromPoint(x + 2 + (w - 4) * i / 8, top + 2 + (h - 4) * j / 4);
-      hit = !!(e && e.closest && e.closest("a,button,[role=button],input,select,textarea,summary") && !e.closest("[data-over-bar]"));
-    }
-    bar.style.visibility = v; return hit;
+    var x = bar.offsetLeft, w = bar.offsetWidth, h = bar.offsetHeight, top = innerHeight - r;
+    return under(x + 2, top + 2, w - 4, h - 4, 8, 4).length > 0;
   }
+  /* controls a script is still fading in (inline opacity below 1; hit-testing cannot see them while they are hidden): their box now plus where it lands when the slide ends */
+  function coming() {
+    var out = [];
+    [].forEach.call(document.querySelectorAll(TAPS), function (t) {
+      var n = t; while (n && !(n.style.opacity !== "" && +n.style.opacity < 1)) n = n.parentElement;
+      if (!n || t.closest("[data-over-bar]") || (bar && bar.contains(t)) || getComputedStyle(t).pointerEvents === "none") return;
+      var r = t.getBoundingClientRect(); if (!r.width || !r.height) return;
+      var m = new DOMMatrixReadOnly(n.style.transform ? getComputedStyle(n).transform : "none");
+      out.push({left: Math.min(r.left, r.left - m.m41), right: Math.max(r.right, r.right - m.m41), top: Math.min(r.top, r.top - m.m42), bottom: Math.max(r.bottom, r.bottom - m.m42)});
+    });
+    return out;
+  }
+  /* a floating button marked [data-clear] never rests on a control: its corner (above whatever is docked at the bottom), else straight up to 35% of the screen, else it fades out.
+     The bar never looks at it (it is [data-over-bar]), so the two cannot chase each other.
+     A page scroll longer than its 6px clearance marks it [data-moving] (faded, takes no tap) until a new place is decided */
+  var placedAt = 0, placedRest = 0; /* placedRest: page height below the top edge; content added above the screen moves scrollY only (scroll anchoring), a real scroll moves both */
+  var rest = function () { return document.documentElement.scrollHeight - scrollY; };
+  function spot() {
+    var p = document.querySelector("[data-clear]"); if (!p) return;
+    var w = p.offsetWidth, h = p.offsetHeight; if (!w) { p.removeAttribute("data-moving"); return p.removeAttribute("data-at"); }
+    var x = p.offsetLeft, docked = parseFloat(document.documentElement.style.getPropertyValue("--alpwa-h")) || 0;
+    var at = 12 + Math.max(docked, floor(), parseFloat(getComputedStyle(p).scrollMarginBottom) || 0), max = at + innerHeight * 0.35;
+    var top = function (t) { return t.getBoundingClientRect().top; }, next = coming();
+    while (at <= max) {
+      var l = x - 6, t = innerHeight - at - h - 6;
+      var hit = under(l, t, w + 12, h + 12, Math.ceil((w + 12) / 6), Math.ceil((h + 12) / 6)).map(top);
+      next.forEach(function (r) { if (r.left < l + w + 12 && r.right > l && r.top < t + h + 12 && r.bottom > t) hit.push(r.top); });
+      if (!hit.length) break;
+      at = Math.max(at + 4, Math.ceil(innerHeight - Math.min.apply(null, hit) + 7));
+    }
+    placedAt = scrollY; placedRest = rest();
+    if (at > max) p.removeAttribute("data-at");
+    else {
+      at = Math.round(at) + "px";
+      if (p.style.bottom !== at) p.style.bottom = at;
+      if (!p.hasAttribute("data-at")) p.setAttribute("data-at", "");
+    }
+    if (p.hasAttribute("data-moving")) { void p.offsetHeight; p.removeAttribute("data-moving"); } /* the new place lands first, unseen: no sliding across the page */
+  }
+  /* spot() runs once things settle: never while the page is still scrolling */
+  var moved = 0, due = 0;
+  function aim() { if (!due) due = setTimeout(function () { due = 0; if (Date.now() - moved < 200) return aim(); spot(); }, 200); }
   /* room under the page so the bar never hides the last lines, and --alpwa-h for whatever floats above it */
   function room() {
     var b = document.body; if (!b) return;
@@ -128,6 +177,7 @@
     if (d.getPropertyValue("--alpwa-h") !== on) d.setProperty("--alpwa-h", on);
     if (r) { if (!b.hasAttribute("data-alpwa-pb")) b.setAttribute("data-alpwa-pb", b.style.paddingBottom || ""); if (b.style.paddingBottom !== r + "px") b.style.paddingBottom = r + "px"; }
     else if (b.hasAttribute("data-alpwa-pb")) { b.style.paddingBottom = b.getAttribute("data-alpwa-pb"); b.removeAttribute("data-alpwa-pb"); }
+    aim();
   }
   function place() {
     if (standalone() || hidden()) return hideBar();
@@ -144,7 +194,14 @@
   addEventListener("scroll", later, {passive: true});
   addEventListener("resize", later);
   addEventListener("hashchange", later);
-  document.addEventListener("transitionend", function (e) { if (bar && !bar.contains(e.target)) later(); });
+  document.addEventListener("transitionend", function (e) { if (!bar || !bar.contains(e.target)) later(); });
+  var rolling = function () { moved = Date.now(); aim(); };
+  addEventListener("scroll", function () {
+    var p = document.querySelector("[data-clear]"); if (p && Math.abs(scrollY - placedAt) > 6 && Math.abs(rest() - placedRest) > 6) p.setAttribute("data-moving", "");
+    rolling();
+  }, {passive: true});
+  addEventListener("resize", rolling);
+  document.addEventListener("scroll", aim, {capture: true, passive: true}); /* inner scrollers */
 
   /* «حسابي» card and footer row */
   function upgrade() {
@@ -168,7 +225,7 @@
     if (on) hideBar();
   }
   var pend = false;
-  function boot() { sync(); var tries = 0; setTimeout(function loop() { place(); if (++tries < 14) setTimeout(loop, 1500); }, 1500); new MutationObserver(function (l) {
+  function boot() { sync(); spot(); if (window.ResizeObserver) new ResizeObserver(aim).observe(document.body); var tries = 0; setTimeout(function loop() { place(); if (++tries < 14) setTimeout(loop, 1500); }, 1500); new MutationObserver(function (l) {
     /* a bar opening, closing or redrawing anywhere on the page moves the install bar */
     var child = false, other = false;
     for (var i = 0; i < l.length; i++) { if (bar && bar.contains(l[i].target)) continue; other = true; if (l[i].type === "childList") child = true; }
