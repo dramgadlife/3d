@@ -7143,7 +7143,7 @@ camera.position.sub(controls.target).applyAxisAngle(new THREE.Vector3(0, 1, 0), 
 window.__swinging = () => sT < SW && !still.matches;
 const sstart = () => { if (still.matches || sRaf) return; sPrev = performance.now(); sRaf = requestAnimationFrame(sway); };
 // once the visitor has turned the model by hand, the swing stops where it is (no jump back) and never starts again: the model stays where they left it
-let turned = false; cv0.addEventListener('pointerdown', (e) => { const x0 = e.clientX; const mv = (ev) => { if (Math.abs(ev.clientX - x0) > 8) { turned = true; sT = SW; sLast = 0; cv0.removeEventListener('pointermove', mv); } }; cv0.addEventListener('pointermove', mv); addEventListener('pointerup', () => cv0.removeEventListener('pointermove', mv), { once: true }); });
+let turned = false; cv0.addEventListener('pointerdown', (e) => { const x0 = e.clientX, y0 = e.clientY; let told = false; const mv = (ev) => { const side = Math.abs(ev.clientX - x0) > 8; if (!told && (side || (e.pointerType === 'mouse' && Math.abs(ev.clientY - y0) > 8))) { told = true; if (EMBED) parent.postMessage({ act: 'turned' }, '*'); } if (side) { turned = true; sT = SW; sLast = 0; cv0.removeEventListener('pointermove', mv); } }; cv0.addEventListener('pointermove', mv); addEventListener('pointerup', () => cv0.removeEventListener('pointermove', mv), { once: true }); });
 window.__swayStop = () => { sT = SW; sLast = 0; }; window.__swayStart = () => { if (turned) return; if (sT >= SW) { sT = 0; sLast = 0; } sstart(); }; window.__swayResume = () => { if (sT < SW) sstart(); };
 cv0.addEventListener('pointerenter', () => { if (window.__webReady) __swayStart(); }); cv0.addEventListener('pointerdown', () => { if (window.__webReady) __swayStart(); });
 // single-pointer alternative to the drag (WCAG 2.5.7): the parent posts {rotate: degrees}; the orbit turns by that much with a 300 ms ease
@@ -7156,7 +7156,7 @@ cv0.addEventListener('pointerup', unlock); cv0.addEventListener('pointercancel',
 }
 const dx = new URLSearchParams(location.search).get('dx'); let told = false;
 const tm = setInterval(() => { if (told || !window.__segsReady || !window.__segsReady()) return; told = true; clearInterval(tm); refit();
-requestAnimationFrame(() => requestAnimationFrame(() => { if (window.__hero) window.__heroFit(); window.__webReady = performance.now(); if (window.__wake) __wake(4000); if (window.__swayStart) __swayStart(); if (window.__xInit) __xInit(); if (EMBED) parent.postMessage({ inj3dReady: 1, dx }, '*'); })); }, 100);
+requestAnimationFrame(() => requestAnimationFrame(() => { if (window.__hero) window.__heroFit(); window.__webReady = performance.now(); if (window.__wake) __wake(4000); if (window.__swayStart) __swayStart(); if (window.__xInit) __xInit(); if (EMBED) parent.postMessage({ inj3dReady: 1, dx, turns: 1 }, '*'); })); }, 100);
 }
 const SHOT = (() => {
 const RED = [0xe8231d, 0x7a0f0a], CALM = { muscle: 0x6e6967 }, DIM = 0.72, HULL = 0xffd9b0, queue = []; let sent = null, timer = null;
