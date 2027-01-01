@@ -5147,11 +5147,16 @@ const jointOf = (p) => (DXK[keyOf(p)] || {}).joint || regionOf(p);
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
 AnatLook.renderer(renderer);
+// Jan 2027: lighter on phones. Same test as host.html's LITE. Nothing here changes a still picture.
+const PHONE = !!window.__web && matchMedia('(max-width: 759px), (pointer: coarse)').matches, PHERO = PHONE && new URLSearchParams(location.search).get('hero') === '1';
+if (PHONE) renderer.debug.checkShaderErrors = false;
 if (window.__web) {
 const sal = renderer.setAnimationLoop.bind(renderer); let loopFn = null, gated = null, paused = false, hidden = false, asleep = false, until = 0, lp = null;
 // render on demand: the loop runs while loading, while a wake window is open (input, message, fly, card), while the hero swings; otherwise it sleeps (no RAF) until woken
 const stop = () => paused || hidden;
 renderer.setAnimationLoop = (f) => { loopFn = f; gated = (now) => { f(now); if (!stop() && window.__webReady && now > until && !(window.__swinging && window.__swinging())) queueMicrotask(() => { if (!asleep && now > until && !stop()) { sal(null); asleep = true; } }); }; if (!stop()) { asleep = false; sal(gated); } };
+let drawnAt0 = 0, touchT = 0; if (PHERO) for (const t of ['pointerdown', 'pointermove', 'touchmove', 'wheel']) addEventListener(t, () => { touchT = performance.now(); }, { capture: true, passive: true });
+window.__skipFrame = (now) => { if (!PHERO) return false; const gap = !window.__webReady ? 250 : now - touchT > 1500 && !(window.__flying && window.__flying()) && window.__swinging && window.__swinging() ? 30 : 0; if (gap && now - drawnAt0 < gap) return true; drawnAt0 = now; return false; };
 window.__wake = (ms = 3000) => { const t = performance.now(); until = Math.max(until, t + ms); window.__labUntil = t + 700; if (asleep && !stop() && gated) { asleep = false; sal(gated); } };
 window.__camMoved = (camera, controls) => { const e = camera.position, t = controls.target, v = [e.x, e.y, e.z, t.x, t.y, t.z, camera.aspect, camera.zoom, innerWidth, innerHeight]; const m = !lp || performance.now() < (window.__labUntil || 0) || v.some((x, i) => Math.abs(x - lp[i]) > (i < 8 ? 1e-4 : 0.5)); lp = v; return m; };
 window.__pause = (on) => { window.__paused = paused = !!on; if (stop()) { sal(null); asleep = true; } else window.__wake(1500); if (window.__swayResume) __swayResume(); };
@@ -5313,6 +5318,9 @@ const w = mode === 0 ? 0 : mode === 1 ? 1 : mode === 3 ? 0.5 : 1 - THREE.MathUti
 out.copy(p).sub(J.center).applyAxisAngle(AZ, J.vv * w).applyAxisAngle(AY, J.rot * w).add(J.center); out.z += J.slide * w; return out.sub(J.pivot).applyAxisAngle(J.axis, J.flex * w).add(J.pivot);
 }
 const MAT = AnatLook.materials(THREE);
+const warmUp = (fade) => { const g = new THREE.BufferGeometry(), sc = new THREE.Scene(); for (const k of ['position', 'normal', 'color']) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(9), 3));
+for (const [k, mode, vc] of [['bone', 1], ['muscle', 4], ['ligament', 1], ['muscle', 0], ['bone', 0], ['ligament', 0, true]]) { const m = rigMaterial(MAT[k].clone(), mode); if (vc) m.vertexColors = true; if (fade) setOpacity({ material: m, userData: { kind: k } }, 0.5); sc.add(new THREE.Mesh(g, m)); }
+renderer.compile(sc, camera, scene); (window.__warm ||= []).push(sc); };
 const modeOf = (n, kind) => kind === 'muscle' || kind === 'tendon' ? 4 : 1;
 const EMBED = window.parent !== window;
 if (EMBED) document.documentElement.classList.add('embed');
@@ -5351,7 +5359,7 @@ const g3 = mergeVertices(g2, 1e-5); g3.computeVertexNormals(); g3.computeBoundin
 // A baked segment (bake.cjs: scene extras.baked) holds every part's final geometry: merged, shaded, and the skin weights (heat) solved. Nothing of the one-time bake is redone for it.
 function geoOf(o, put, nm = o.name) {
   if (!o.userData.baked) { const g0 = bake(o, put); if (window.__bakeSnap) window.__bakeSnap(nm, g0); return g0; }
-  const g = o.geometry; dequant(g, o.userData); g.userData.bk = bkOf2(g, o.userData); g.deleteAttribute('_as'); g.deleteAttribute('_touch');
+  const g = o.geometry, lod = g.attributes._lod; if (lod) { g.deleteAttribute('_lod'); if (PHERO) g.userData.lod = new THREE.BufferAttribute(Uint16Array.from(lod.array), 1); } dequant(g, o.userData); g.userData.bk = bkOf2(g, o.userData); g.deleteAttribute('_as'); g.deleteAttribute('_touch');
   g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
 // Parts the page builds itself (nerves, tendons, ligaments reshaped from the leg): their skin weights are baked too, as 'derived' nodes of the leg segment, and used when the part's
@@ -5363,10 +5371,11 @@ function takeDerived(scene) { scene.traverse((o) => { if (o.isMesh && o.userData
 // lighter copies (lite/) may pad each vertex to 4 bytes (interleaved in three.js): read the values packed
 const flatA = (a) => { if (!a || !a.isInterleavedBufferAttribute) return a && a.array; const n = a.count, s = a.itemSize, d = a.data, o = new d.array.constructor(n * s); for (let i = 0; i < n; i++) for (let k = 0; k < s; k++) o[i * s + k] = d.array[i * d.stride + a.offset + k]; return o; };
 function dequant(g, ex) {
-  const q = ex.q, A = g.attributes, u = flatA(A.position), n = u.length / 3, P = new Float32Array(u.length); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P[i * 3 + k] = q.pmin[k] + u[i * 3 + k] / 65535 * (q.pmax[k] - q.pmin[k]);
+  const q = ex.q, A = g.attributes, u = flatA(A.position), P = new Float32Array(u.length), m0 = q.pmin[0], m1 = q.pmin[1], m2 = q.pmin[2], d0 = q.pmax[0] - m0, d1 = q.pmax[1] - m1, d2 = q.pmax[2] - m2; for (let i = 0; i < u.length; i += 3) { P[i] = m0 + u[i] / 65535 * d0; P[i + 1] = m1 + u[i + 1] / 65535 * d1; P[i + 2] = m2 + u[i + 2] / 65535 * d2; }
+  const scaled = (a, k) => { const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] / k; return o; };
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  if (A.normal) g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(flatA(A.normal), (v) => v / 127), 3));
-  if (A._as) g.setAttribute('_as', new THREE.BufferAttribute(Float32Array.from(flatA(A._as), (v) => v / 65535 * q.smax), 1));
+  if (A.normal) g.setAttribute('normal', new THREE.BufferAttribute(scaled(flatA(A.normal), 127), 3));
+  if (A._as) g.setAttribute('_as', new THREE.BufferAttribute(scaled(flatA(A._as), 65535 / q.smax), 1));
 }
 function bkOf2(g, ex) { const s = g.getAttribute('_as'), t = g.getAttribute('_touch'); return { s: s && s.array, heat: !!ex.heat, rig: ex.rig && t ? { mode: 'ends', sO: ex.rig.sO, sI: ex.rig.sI, touch: Int8Array.from(flatA(t)) } : null }; }
 function bkOf(m) {   const b = m.geometry.userData.bk; if (b) return b.s ? b : null; const d = DERIVED[m.name]; const a = m.geometry.attributes.position; if (!d || !d.s) return null; const P = a.array, n = a.count;
@@ -5712,7 +5721,7 @@ for (let i = 1; i < pos.count; i++) { if (pos.getY(i) < pos.getY(lo)) lo = i; if
 return (m.userData.ends = [new THREE.Vector3().fromBufferAttribute(pos, hi), new THREE.Vector3().fromBufferAttribute(pos, lo)]); }
 const TOUCH = 0.006, END_R = 0.02;
 function touchGrid(bones) {
-const cells = new Map(), key = (sd, x, y, z) => sd + ':' + x + ',' + y + ',' + z, q = new THREE.Vector3();
+const cells = new Map(), sids = {}, key = (sd, x, y, z) => (((sids[sd] ||= Object.keys(sids).length + 1) * 4096 + x + 2048) * 4096 + y + 2048) * 4096 + z + 2048, q = new THREE.Vector3();
 for (const b of bones) { const a = b.m.geometry.attributes.position; for (const sd of b.side === 'mid' ? ['right', 'left'] : [b.side])
 for (let i = 0; i < a.count; i++) { q.fromBufferAttribute(a, i); const k = key(sd, Math.floor(q.x / TOUCH), Math.floor(q.y / TOUCH), Math.floor(q.z / TOUCH)); let l = cells.get(k); if (!l) cells.set(k, (l = [])); l.push(q.x, q.y, q.z, b.s); } }
 return { near(sd, p, all) { const x = Math.floor(p.x / TOUCH), y = Math.floor(p.y / TOUCH), z = Math.floor(p.z / TOUCH), E = TOUCH * TOUCH; let best = E, seg = -1;
@@ -6732,13 +6741,13 @@ const aim = new THREE.Box3(), aimC = new THREE.Vector3(); let flight = null;
 const JOINT_OF = { knee: (sd) => SU[sd] && SU[sd].kneeC.value, ankle: (sd) => SU[sd] && SU[sd].ankleC.value, shoulder: (sd) => SU['arm-' + sd] && SU['arm-' + sd].hipC.value, hip: (sd) => SU[sd] && SU[sd].hipC.value };
 function jointAt() { const f = JOINT_OF[jointOf(pt)], v = new THREE.Vector3(); let n = 0; if (f) for (const sd of sidesOf(pt)) { const u = f(sd); if (u) { v.add(u); n++; } } return n ? v.multiplyScalar(1 / n) : J.pivot.clone(); }
 const caseSite = () => { const sds = sidesOf(pt), own = C.site.filter((n) => { const m = /-(right|left)$/.exec(n); return !m || sds.includes(m[1]); }); return own.some((n) => parts[n]) ? own : C.site; };
-const drawnAt = (v, m) => limbChain(v, m).applyMatrix4(_bodyInv.copy(bodyRoot.matrix).invert()).applyMatrix4(RIG.M), _bodyInv = new THREE.Matrix4();
+const drawnAt = (v, m, i) => limbChain(v, m, null, i).applyMatrix4(_bodyInv.copy(bodyRoot.matrix).invert()).applyMatrix4(RIG.M), _bodyInv = new THREE.Matrix4();
 const FRAME_FILL = 0.8, FRAME_SKIN = 0.02;
 function posedPts(site) { const pose = pickedPose(), live = !!(pose && jointsLive(pose)), pts = [], v = new THREE.Vector3(); aimBody();
 const rs = live ? resolvedPose(pose) : null;
 for (const s of live ? (playing ? [0, 0.5, 1] : [easeOf(phase)]) : [null]) { if (live) setPose(AnatRig.at(rs, s), AnatRig.limbs(rs, s, movingSide()));
 for (const n of site) { const m = parts[n]; if (!m) continue; const a = m.geometry.attributes.position, k = Math.max(1, Math.floor(a.count / 40));
-for (let i = 0; i < a.count; i += k) pts.push(drawnAt(v.fromBufferAttribute(a, i), m).toArray()); } }
+for (let i = 0; i < a.count; i += k) pts.push(drawnAt(v.fromBufferAttribute(a, i), m, i).toArray()); } }
 if (live) { const sNow = easeOf(phase); setPose(AnatRig.at(rs, sNow), AnatRig.limbs(rs, sNow, movingSide())); }
 return pts; }
 const colW = () => Math.min(340, Math.max(0, ...labels.map((l) => l.el.offsetWidth)));
@@ -6796,11 +6805,13 @@ const picker = document.getElementById('pt-pick');
 function fillPicker() { picker.innerHTML = PATIENTS.map((p, i) => '<option value="' + i + '">' + esc(DXK[keyOf(p)].inj + ' — ' + p.name) + '</option>').join(''); }
 picker.addEventListener('change', () => { playing = true; phase = 0; apply(PATIENTS[+picker.value], true); });
 function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize(); camera.position.set(0, 0.6, 3.2);
+addEventListener('resize', resize); resize(); camera.position.set(0, 0.6, 3.2); if (PHONE) warmUp(false);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let frames = 0, last = performance.now(); window.__fps = 0;
 let lastFrame = 0;
+window.__flying = () => !!flight;
 renderer.setAnimationLoop((now) => {
+if (window.__skipFrame && __skipFrame(now)) return;
 const dtS = Math.min(0.25, (now - (lastFrame || now)) / 1000); lastFrame = now; const kC = 1 - Math.exp(-dtS / 0.12), kO = 1 - Math.exp(-dtS / 0.28);
 if (flight && HOLD) { if (flight.hk == null) flight.hk = now - flight.t0; flight.t0 = now - flight.hk; }
 if (flight) { const k = Math.min(1, (now - flight.t0) / flight.ms), e = AnatLook.ease(k); camera.position.lerpVectors(flight.from, flight.to, e); controls.target.lerpVectors(flight.tFrom, flight.tTo, e); if (k >= 1) flight = null; }
@@ -6810,7 +6821,7 @@ stepMotion(now); turnPad(dtS);
 for (const m of Object.values(parts)) if (m.userData.tc) { m.material.color.lerp(m.userData.tc, kC); m.material.emissive.lerp(m.userData.te, kC);
 const o = m.userData.op ?? 1, to = m.userData.to ?? 1, n = Math.abs(to - o) < 0.004 ? to : o + (to - o) * kO; m.userData.op = n; setOpacity(m, n > 0.995 ? 1 : n); m.visible = n > 0.02;
 if (m.userData.toff) m.material.userData.Off.value.lerp(m.userData.toff, kO); }
-turnBody(kO);
+homeLook(); turnBody(kO);
 spineTurns(); U.uSlide.value = J.slide;
 updateMuscles(); updateArrows(); musTick(now, dtS);
 const rm = reduceMotion.matches, pulse = (mean, amp, per) => (rm ? mean + amp : mean + amp * Math.sin(now / per));
@@ -6846,6 +6857,17 @@ return { dir: dir.toArray(), caseDir: caseDir.toArray(), badge: { x: bd.left + o
 window.__caseKey = () => (pt ? keyOf(pt) : null);
 window.__ndc = (n) => { const m = parts[n]; if (!m) return 9; const a = m.geometry.attributes.position, v = new THREE.Vector3(), c = new THREE.Vector3(); let k = 0;
 for (let i = 0; i < a.count; i += 7) { c.add(drawnAt(v.fromBufferAttribute(a, i), m)); k++; } const cam = camera.clone(); if (flight) { cam.position.copy(flight.to); cam.lookAt(flight.tTo); } cam.updateMatrixWorld(); c.multiplyScalar(1 / k).project(cam); return c.z > 1 ? 9 : Math.max(Math.abs(c.x), Math.abs(c.y)); };
+// whole-body view on phones (Jan 2027): a shorter triangle list (_LOD in lite/, same points, the surface within 1 mm = half a pixel there), and the ligament fibres, a few pixels long in that view, with every 5th ring.
+// The full lists are back the moment a place is picked, a film starts or the camera comes closer
+const HOME_FIB = { acl: 7, pcl: 7, 'plantar-fascia': 6, deltoid: 6, atfl: 6, ptfl: 6, aitfl: 6, cfl: 6 }; let homeOn = false;
+function fibreIdx(g, s) { const full = g.index, L = s === 7 ? 27 : 21, n = g.attributes.position.count, R = []; if (n % (L * s) || full.count !== n / L * (L - 1) * 6) return null;
+for (let j = 0; j < L - 1; j += 5) R.push(j); R.push(L - 1); const flip = full.array[1] !== s, I = []; for (let b = 0; b < n; b += L * s) for (let r = 0; r + 1 < R.length; r++) for (let k = 0; k < s; k++) { const a0 = b + R[r] * s + k, b0 = b + R[r] * s + (k + 1) % s, c0 = b + R[r + 1] * s + k, d0 = b + R[r + 1] * s + (k + 1) % s; if (flip) I.push(a0, b0, c0, b0, d0, c0); else I.push(a0, c0, b0, b0, c0, d0); }
+return new THREE.BufferAttribute(new Uint16Array(I), 1); }
+function homeLook() { let on = PHERO && FULL_BODY && !!intro && !window.__hfocus && !!window.__webReady && !!ARM.girdleDone && !!window.__homeDist && camera.position.distanceTo(controls.target) > window.__homeDist * 0.88;
+if (on) for (const m of Object.values(parts)) if (m.visible && (m.userData.op ?? 1) < 0.995) { on = false; break; }
+if (on === homeOn) return; homeOn = on;
+for (const [n, m] of Object.entries(parts)) { const g = m.geometry, u = g.userData; if (!u.full) { u.full = g.index; const fs = HOME_FIB[n.replace(/-(right|left)$/, '')]; if (!u.lod && fs && g.index) u.lod = fibreIdx(g, fs); } if (u.lod) g.setIndex(on ? u.lod : u.full); } }
+window.__homeOn = () => homeOn;
 window.__unskinned = () => { const top = parts['hip-right'].geometry.boundingBox.max.y + 0.06; return Object.entries(parts).filter(([n, m]) => !ARM.names.includes(n) && restBox(m).min.y < top && !(m.userData.skin && m.geometry.attributes.aS)).map(([n]) => n); };
 window.__rig = (n) => parts[n] && parts[n].userData.rig;
 window.__nerveLine3 = (n) => (parts[n] && parts[n].userData.line) || [];
@@ -7129,7 +7151,7 @@ for (const q of pts) { v.set(q[0], q[1], q[2]); const y = v.dot(up), x = v.dot(s
 const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; let r = 0; for (const q of pts) { v.set(q[0], q[1], q[2]); r = Math.max(r, Math.hypot(v.dot(sd) - cx, v.dot(fw) - cz)); }
 const ctr = new THREE.Vector3().addScaledVector(sd, cx).addScaledVector(fw, cz).addScaledVector(up, (lo + hi) / 2);
 const tv = Math.tan(camera.fov * Math.PI / 360), M = 1.1, dist = Math.max(((hi - lo) / 2) * M / (tv * (b - t) / H), r * M / (tv * W / H)) + r;
-const cam = keep ? camera.position.clone().sub(controls.target).normalize() : new THREE.Vector3(...(HERO_FACE[window.__heroZ || (C && C.region) || ''] || [0, 0.06, 1])).applyQuaternion(RIG.bodyT).normalize();
+window.__homeDist = dist; const cam = keep ? camera.position.clone().sub(controls.target).normalize() : new THREE.Vector3(...(HERO_FACE[window.__heroZ || (C && C.region) || ''] || [0, 0.06, 1])).applyQuaternion(RIG.bodyT).normalize();
 const right = new THREE.Vector3().crossVectors(camera.up, cam).normalize(), cu = new THREE.Vector3().crossVectors(cam, right).normalize();
 const world = ctr.clone().addScaledVector(cu, ((t + b) / 2 - H / 2) * 2 * dist * tv / H);
 fly(Object.assign({}, C, { site: names, cam: cam.toArray(), world, dist, fit: true }), ms || 1); return true; };
@@ -7156,7 +7178,7 @@ cv0.addEventListener('pointerup', unlock); cv0.addEventListener('pointercancel',
 }
 const dx = new URLSearchParams(location.search).get('dx'); let told = false;
 const tm = setInterval(() => { if (told || !window.__segsReady || !window.__segsReady()) return; told = true; clearInterval(tm); refit();
-requestAnimationFrame(() => requestAnimationFrame(() => { if (window.__hero) window.__heroFit(); window.__webReady = performance.now(); if (window.__wake) __wake(4000); if (window.__swayStart) __swayStart(); if (window.__xInit) __xInit(); if (EMBED) parent.postMessage({ inj3dReady: 1, dx, turns: 1 }, '*'); })); }, 100);
+requestAnimationFrame(() => requestAnimationFrame(() => { if (window.__hero) window.__heroFit(); window.__webReady = performance.now(); if (PHONE) setTimeout(() => warmUp(true), 2500); if (window.__wake) __wake(4000); if (window.__swayStart) __swayStart(); if (window.__xInit) __xInit(); if (EMBED) parent.postMessage({ inj3dReady: 1, dx, turns: 1 }, '*'); })); }, 100);
 }
 const SHOT = (() => {
 const RED = [0xe8231d, 0x7a0f0a], CALM = { muscle: 0x6e6967 }, DIM = 0.72, HULL = 0xffd9b0, queue = []; let sent = null, timer = null;
