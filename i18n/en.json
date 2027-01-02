@@ -1681,7 +1681,9 @@
   "هتاخد حوالي {n} دقايق، ومفتوحة لكل الأعمار.": "It takes about {n} minutes and is open to all ages.",
   "سؤال {n} لسه من غير إجابة، أو دوس «تخطّي»": "Question {n} is not answered yet, or tap \"Skip\"",
   "عدد التقييمات: {a}": "Number of assessments: {a}",
-  "عضلات ممكن تكون ضعيفة: {a}": "Muscles that may be weak: {a}"
+  "عضلات ممكن تكون ضعيفة: {a}": "Muscles that may be weak: {a}",
+  "اختبار {a} من {b}": "Test {a} of {b}",
+  "سجّلت {a} من {b}": "You recorded {a} of {b}"
  },
  "وجع شديد بعد وقعة أو خبطة على الكتف": "Severe pain after a fall or a blow to the shoulder",
  "أو شكل الكتف اتغيّر، أو مش قادر تحرّك الدراع خالص.": "Or the shoulder looks deformed, or you can't move the arm at all.",
@@ -2532,5 +2534,13 @@
  "الحركة مش واضحة في الفيديو. خلّي جسمك باين زي الشرح وصوّر تاني.": "The movement isn't clear in the video. Keep your body in view as described and record again.",
  "الفيديو ده متصوّر بطيء، فالقياس هيطلع غلط. صوّره فيديو عادي.": "This video was recorded in slow motion, so the measurement would be wrong. Record it as a normal video.",
  "6 تسجيلات قصيرة بالموبايل.": "6 short phone recordings.",
- "القسم ده لسه في مرحلة التطوير، وممكن الاختبارات تتعدّل.": "This section is still under development, and the tests may change."
+ "القسم ده لسه في مرحلة التطوير، وممكن الاختبارات تتعدّل.": "This section is still under development, and the tests may change.",
+ "ظبّط الموبايل الأول": "Set up your phone first",
+ "قبل ما تبدأ": "Before you start",
+ "تم التسجيل": "Recorded",
+ "صوّره تاني": "Record it again",
+ "استنى لحد ما التحليل يخلص": "Wait until the analysis finishes",
+ "جاوب على السؤال الأول": "Answer the question first",
+ "سجّل الاختبار الأول، أو اختار السبب لو مش هينفع تعمله": "Record the test first, or pick a reason if you can't do it",
+ "برافو، خلّصت كل الاختبارات": "Well done, you finished all the tests"
 }
